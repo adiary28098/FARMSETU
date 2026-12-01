@@ -1,0 +1,315 @@
+FARMSETU DEPLOYMENT READINESS CHECKLIST
+=======================================
+
+Purpose
+-------
+Complete this checklist against a SEPARATE STAGING environment first. When
+finished, send back this file with the boxes and result fields completed so the
+repository and staging behavior can be checked before production.
+
+IMPORTANT SECURITY RULES
+-----------------------
+- Never paste passwords, database URLs, API keys, service-role keys, webhook
+  secrets, OTP keys, cron secrets, recovery codes, or .env.local contents into
+  chat, email, tickets, or this checklist.
+- Enter secrets only into the provider's private environment-variable settings
+  or a trusted local shell. Do not commit .env.local or copy local demo files.
+- Use disposable staging accounts and test payment credentials. Do not test
+  against production customers, orders, or databases.
+- Do not run "demo:seed" or "db:migrate" against staging or production.
+- Do not switch Razorpay to live credentials. This code currently rejects
+  live Razorpay keys; live payments require a reviewed code change and explicit
+  approval.
+
+STAGE 0 - DECISIONS AND ACCOUNTS
+-------------------------------
+[ ] 0.1 Choose a staging hostname, for example:
+        https://farmsetu-staging.example.com
+      Staging hostname: _________________________________________________
+
+[ ] 0.2 Create or confirm access to:
+      [ ] GitHub repository containing this project
+      [ ] Vercel account and project access
+      [ ] Supabase account (Auth and optionally PostgreSQL)
+      [ ] Razorpay account with TEST mode enabled
+      [ ] Domain DNS access, if using a custom staging domain
+
+[ ] 0.3 Decide whether the listed gaps below are acceptable for staging.
+      They are not implemented: live GPS/maps, private document uploads,
+      order SMS/email notifications, automated seller bank payouts, and an
+      in-app support workflow. Do not collect documents or promise these
+      services until implemented.
+      [ ] Accept these as out of scope for staging
+      [ ] Stop and request implementation before staging
+
+STAGE 1 - CREATE ISOLATED STAGING SERVICES
+-----------------------------------------
+[ ] 1.1 Create a NEW PostgreSQL database/project for staging. Do not reuse a
+      production database or the local demo database. Save the provider's
+      connection string privately. Use TLS and a database role with only the
+      permissions needed by this application/migrations.
+      Provider: __________________________
+      Database is staging-only: [ ]
+      Connection string is private and not included here: [ ]
+
+[ ] 1.2 Create a NEW Supabase project for staging (or use the staging Supabase
+      project that owns the database). In Authentication settings:
+      [ ] Enable email/password sign-in
+      [ ] Enable email confirmation
+      [ ] Configure a working email provider/template
+      [ ] Set Site URL to the staging origin from 0.1
+      [ ] Add this allowed redirect URL:
+          https://STAGING-HOST/auth/callback
+      [ ] Add this password-reset redirect URL:
+          https://STAGING-HOST/auth/callback?next=/account/password
+      Replace STAGING-HOST with the actual staging hostname.
+
+[ ] 1.3 Create or enable a Razorpay TEST account. In test mode, create API
+      credentials and keep the key secret private.
+      [ ] Test key ID begins with "rzp_test_"
+      [ ] Have test key secret available privately
+      [ ] Do not use a live key
+
+[ ] 1.4 Generate encryption and cron secrets on your own computer. Node.js is
+      already a project requirement. Run these commands in PowerShell; copy
+      each output directly into the matching private environment setting:
+
+      node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      Use the 64-character hex output for OTP_ENCRYPTION_KEY.
+
+      node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+      Use the output for CRON_SECRET. Keep it at least 32 characters.
+
+      [ ] Generated OTP_ENCRYPTION_KEY privately (64 hex characters)
+      [ ] Generated CRON_SECRET privately (at least 32 characters)
+      Do not write either generated value in this file.
+
+STAGE 2 - CONFIGURE VERCEL STAGING
+----------------------------------
+[ ] 2.1 In Vercel, create a SEPARATE project connected to the intended GitHub
+      repository and staging branch. Do not connect production secrets or a
+      production database.
+
+[ ] 2.2 Assign the staging hostname. Confirm it serves HTTPS and points to this
+      staging project.
+      Staging URL: _______________________________________________________
+
+[ ] 2.3 Add the following environment variables to the staging project's
+      Production environment (Vercel Cron runs on Production deployments, not
+      Preview deployments). Keep all values private.
+
+      DATABASE_URL
+        Staging PostgreSQL connection string. Use TLS. Confirm the selected
+        connection mode supports Prisma from Vercel and migrations.
+
+      NEXT_PUBLIC_APP_URL
+        Exact HTTPS staging origin, with no trailing slash.
+
+      NEXT_PUBLIC_SUPABASE_URL
+        Staging Supabase project URL.
+
+      NEXT_PUBLIC_SUPABASE_ANON_KEY
+        Staging Supabase publishable/anon key. This is browser-visible.
+
+      SUPABASE_SERVICE_ROLE_KEY
+        Staging Supabase service-role key. Server-only; never use in browser
+        code or share it.
+
+      RAZORPAY_KEY_ID
+        Staging TEST key ID beginning "rzp_test_".
+
+      RAZORPAY_KEY_SECRET
+        Staging TEST secret; server-only.
+
+      RAZORPAY_WEBHOOK_SECRET
+        Secret created for the webhook in Stage 3; server-only.
+
+      OTP_ENCRYPTION_KEY
+        Generated 64-character hex value from Stage 1.4; server-only.
+
+      CRON_SECRET
+        Generated random value from Stage 1.4; server-only.
+
+      [ ] All ten variables are configured for the correct Vercel environment
+      [ ] No value was added to NEXT_PUBLIC_* except the Supabase URL/anon key
+      [ ] DEMO_MODE, DEMO_AUTH_SECRET, and DEMO_USERS_JSON are NOT configured
+          in Vercel
+      [ ] FARMSETU_BOOTSTRAP_AUTH_ID is NOT configured in Vercel
+
+[ ] 2.4 Set Vercel Build Command to:
+      npm run db:deploy && npm run build
+      Leave the package-manager install command at the project's npm install
+      default. Ensure the checked-in package-lock.json is used.
+
+[ ] 2.5 Before the first deployment, verify the staging database is the target,
+      take a provider backup/restore point, and confirm the application owner
+      approves applying the checked-in Prisma migration.
+      [ ] Staging database confirmed (not production)
+      [ ] Backup/restore point created
+      [ ] Migration approved
+
+[ ] 2.6 Deploy the staging branch. In the Vercel build log, confirm
+      "prisma migrate deploy" and "next build" both succeed.
+      Deployment URL: ____________________________________________________
+      Build result: ______________________________________________________
+
+STAGE 3 - CONFIGURE RAZORPAY TEST WEBHOOK
+----------------------------------------
+[ ] 3.1 In the Razorpay TEST dashboard, add a webhook with this URL:
+      https://STAGING-HOST/api/payments/webhook
+      Replace STAGING-HOST with the actual staging hostname.
+
+[ ] 3.2 Subscribe to these exact events:
+      [ ] payment.captured
+      [ ] payment.failed
+      [ ] refund.processed
+      [ ] refund.failed
+
+[ ] 3.3 Save the webhook secret into Vercel as RAZORPAY_WEBHOOK_SECRET. This
+      must be the secret for this exact webhook endpoint, not the API secret.
+      [ ] Secret stored privately
+      [ ] Redeployed after adding/changing environment variables
+
+STAGE 4 - FIRST DEPLOY CHECKS AND SUPER ADMIN
+---------------------------------------------
+[ ] 4.1 Open:
+      https://STAGING-HOST/api/health
+      Expected: HTTP 200 and JSON indicating database connected.
+      Result/status: _____________________________________________________
+
+[ ] 4.2 Create a staging user through the website signup page. Confirm the
+      email, then sign in and test sign out. Verify the callback redirects work.
+      [ ] Signup
+      [ ] Confirmation email received and link works
+      [ ] Login
+      [ ] Logout
+      [ ] Password reset email and reset callback
+
+[ ] 4.3 Provision the first staging Super Admin. Do this only from a trusted
+      computer and only after confirming that your local shell points to the
+      STAGING database and STAGING Supabase project.
+      a. In Supabase Authentication > Users, copy the verified staging user's
+         auth user UUID.
+      b. In a trusted PowerShell session, configure DATABASE_URL,
+         NEXT_PUBLIC_SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY for STAGING
+         only, using your private local environment. Do not paste them here.
+      c. Temporarily set the auth UUID and run:
+
+         $env:FARMSETU_BOOTSTRAP_AUTH_ID = "STAGING_USER_AUTH_UUID"
+         npm.cmd run admin:provision
+         Remove-Item Env:FARMSETU_BOOTSTRAP_AUTH_ID
+
+      d. Confirm the command reports Super Admin provisioned, then verify the
+         account can sign into /admin.
+      [ ] Staging target verified before command
+      [ ] Admin provision command succeeded
+      [ ] Temporary auth UUID removed from shell/environment
+      [ ] Admin dashboard accessible
+
+      Never run this against production unless separately approved. Never keep
+      FARMSETU_BOOTSTRAP_AUTH_ID in Vercel settings.
+
+STAGE 5 - CRON / CHECKOUT RESERVATION EXPIRY
+--------------------------------------------
+[ ] 5.1 The project config schedules /api/cron/expire-checkouts every 10
+      minutes. Vercel Hobby may run cron only daily, which is not sufficient
+      for the 20-minute stock reservation.
+      [ ] Vercel plan supports the required schedule
+          OR
+      [ ] External scheduler configured to call it at least every 20 minutes
+
+[ ] 5.2 The scheduler must send this header without logging the secret:
+      Authorization: Bearer <CRON_SECRET>
+      Confirm the secret is stored privately and matches the Vercel variable.
+
+[ ] 5.3 Confirm the scheduled request runs successfully and the response
+      contains "ok": true. Check Vercel logs/scheduler history. Do not paste
+      authorization headers or secrets into evidence.
+      Last successful run (date/time, timezone): __________________________
+      [ ] Inventory expiry schedule verified
+
+STAGE 6 - STAGING END-TO-END VERIFICATION
+-----------------------------------------
+Use disposable staging accounts and test Razorpay payments only. Record
+PASS/FAIL and a short, redacted result. Do not include customer personal data.
+
+[ ] 6.1 Catalog: browse/search products and categories; verify unavailable or
+      unapproved products cannot be purchased.
+      Result: ____________________________________________________________
+
+[ ] 6.2 Customer: signup, confirm email, login/logout, profile, addresses, cart,
+      order history, account deletion request.
+      Result: ____________________________________________________________
+
+[ ] 6.3 Seller: apply, approve from admin, add product, moderate product,
+      process order, mark ready for pickup, view settlement balance.
+      Result: ____________________________________________________________
+
+[ ] 6.4 Checkout/payment: verify server-calculated total, test-mode Razorpay
+      success and failure, rejected invalid signatures, and duplicate webhook
+      handling. Confirm order/payment/stock state in the app/admin view.
+      Result: ____________________________________________________________
+
+[ ] 6.5 Delivery: approve partner, assign delivery, accept, pickup OTP, status
+      transitions, out-for-delivery OTP, customer order progress, delivery
+      completion, and 15-second order-page refresh.
+      Result: ____________________________________________________________
+
+[ ] 6.6 Refunds: exercise refund submission and provider status events. Verify
+      partial/full order status, ledger entries, duplicate events, failed
+      refund reconciliation, and late payment after reservation expiry.
+      Result: ____________________________________________________________
+
+[ ] 6.7 Settlements: test request, finance review, completion/rejection, and
+      ledger balance. Bank transfer itself is manual and outside FARMSETU.
+      Result: ____________________________________________________________
+
+[ ] 6.8 Access control: verify a customer cannot access another customer's
+      order/address; a seller cannot access another seller's order; a delivery
+      partner cannot change another partner's assignment; ordinary users
+      cannot access admin functions or grant themselves roles.
+      Result: ____________________________________________________________
+
+[ ] 6.9 Operations: confirm database backup/restore procedure, health monitor,
+      Vercel logs, alerts, and a WAF/rate-limit rule for exposed auth and API
+      endpoints. The application does not include a distributed rate limiter.
+      Result: ____________________________________________________________
+
+STAGE 7 - PRODUCTION GATE (DO NOT SKIP)
+--------------------------------------
+[ ] 7.1 All staging tests above pass, or each failure has an approved fix.
+[ ] 7.2 Security/privacy review completed; data retention and account deletion
+      policy approved.
+[ ] 7.3 Backups and a restore drill verified; monitoring, alerting, and an
+      incident/reconciliation owner assigned.
+[ ] 7.4 Confirm business requirements for absent GPS, uploads, notifications,
+      support, and automated payouts. Build any required features before launch.
+[ ] 7.5 Live Razorpay payments are NOT enabled by this checklist. Current code
+      rejects live keys. Obtain explicit approval for a separate code review,
+      live-payment implementation, and live-provider test plan.
+[ ] 7.6 Obtain explicit approval before creating a production project, entering
+      production credentials, applying production migrations, or deploying.
+
+RESULTS TO SEND BACK FOR A READINESS REVIEW
+-------------------------------------------
+After completing the checklist, send this file with boxes checked and the
+non-secret fields completed. Include only:
+- Staging URL (public hostname)
+- Vercel deployment/build result
+- /api/health HTTP status (do not include response headers with secrets)
+- PASS/FAIL summaries for Stages 4, 5, and 6
+- Redacted error text or screenshots if something failed
+
+NEVER send:
+- .env.local or any environment-variable values
+- Database connection strings or SQL credentials
+- Supabase service-role key or auth tokens
+- Razorpay API/webhook secrets
+- OTP_ENCRYPTION_KEY or CRON_SECRET
+- Passwords, one-time codes, or private customer/order information
+
+Related project references:
+  DEPLOYMENT.md
+  TESTING.md
+  API_DOCUMENTATION.md
+  prisma/schema.prisma

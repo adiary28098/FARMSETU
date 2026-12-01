@@ -1,0 +1,121 @@
+﻿FARMSETU - RUN LOCALLY (WINDOWS POWERSHELL)
+===========================================
+
+The repository is already configured for a local demo. The app uses a dedicated PostgreSQL cluster and seeded dummy accounts. Supabase and Razorpay are not configured, so local demo login and marketplace account screens work, but real email and payment flows do not. Never use these demo values with production services.
+
+1. REQUIREMENTS
+---------------
+
+- Windows PowerShell
+- Node.js 20.9 or newer (Node 22 recommended)
+- npm
+
+Check versions:
+
+    node --version
+    npm.cmd --version
+
+2. OPEN THE PROJECT AND INSTALL PACKAGES
+----------------------------------------
+
+    cd "C:\Users\adiar\OneDrive\Documents\Desktop\Project"
+    npm.cmd install
+
+If the repository is in another location, use that path instead.
+
+3. START THE LOCAL DATABASE
+---------------------------
+
+A separate local-only PostgreSQL cluster was created for this demo. It listens on 127.0.0.1 port 5433 and stores data under:
+
+    $env:LOCALAPPDATA\FARMSETU\postgres-demo-local
+
+The cluster is already running on this computer. If it has stopped, start it with:
+
+    & "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\FARMSETU\postgres-demo-local" -l "$env:LOCALAPPDATA\FARMSETU\postgres-demo-local\postgres.log" start
+
+Do not run initdb, reset, or delete this cluster to start the app. The regular PostgreSQL service on port 5432 is separate and is not used by this demo.
+
+4. START FARMSETU
+-----------------
+
+In the project directory:
+
+    npm.cmd run dev
+
+Open http://localhost:3000. Stop the server with Ctrl+C. The local environment is read from the ignored .env.local file. Restart the development server after changing that file.
+
+Check database readiness at:
+
+    http://localhost:3000/api/health
+
+A healthy local database should return HTTP 200. The local demo accounts and session mode are restricted to development on loopback addresses and are disabled in production.
+
+5. DEMO ACCOUNTS
+----------------
+
+Open LOCAL_DEMO_CREDENTIALS.txt in this project directory for the generated dummy login details and local-only secrets. That file is excluded from Git; do not commit or share it. Use the SUPER_ADMIN, CUSTOMER, VENDOR, and DELIVERY_PARTNER accounts to inspect role-specific areas. The seed includes an approved demo farm, an approved product, a product awaiting moderation, a customer address/cart, and an approved delivery profile.
+
+These are local demo credentials only. There is no Supabase account behind them. Local signup creates a demo account without email confirmation. While signed in, the demo password can be changed. Password reset by email is unavailable until Supabase email is configured.
+
+6. DATABASE COMMANDS
+--------------------
+
+The dedicated local database already has the checked-in migration applied and demo seed data. For a new disposable local database, first set DATABASE_URL in .env.local to that new database, then run:
+
+    npm.cmd run db:validate
+    npm.cmd run db:generate
+    npm.cmd run db:deploy
+    npm.cmd run demo:seed
+
+Never point these commands at production or a database with data you need. db:deploy applies pending migrations. demo:seed is restricted to DEMO_MODE=local and refuses production; it creates only the named local demo records and hashed demo credentials. There is no automatic down migration. Back up any database you need before schema changes.
+
+7. OPTIONAL REAL PROVIDER INTEGRATIONS
+--------------------------------------
+
+Supabase and Razorpay are intentionally blank in .env.local. To verify real auth or checkout, create disposable staging projects and configure their staging credentials there. Do not enter production secrets in the demo file.
+
+For Supabase, configure email/password auth, verification email delivery, the local Site URL http://localhost:3000, and allowed redirects:
+
+    http://localhost:3000/auth/callback
+    http://localhost:3000/auth/callback?next=/account/password
+
+Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and (only if needed for trusted server-side admin operations) SUPABASE_SERVICE_ROLE_KEY. Never expose the service-role key in browser code or commit it.
+
+For Razorpay, use test-mode values only: RAZORPAY_KEY_ID must begin rzp_test_. Set RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET on the server. A local webhook needs a secure development tunnel pointing to /api/payments/webhook. The demo does not fake successful payments. Current code intentionally rejects live Razorpay key IDs, so production payments need a reviewed code change in addition to production configuration.
+
+8. INVENTORY EXPIRY
+-------------------
+
+Checkout inventory reservations expire after 20 minutes. The scheduled endpoint is /api/cron/expire-checkouts and requires CRON_SECRET. A local demo does not automatically run a scheduler. For staging, configure a scheduler to call it at least every 20 minutes. Vercel Hobby's daily cron frequency is too slow for that reservation duration.
+
+9. QUALITY CHECKS
+-----------------
+
+Run the static and unit checks:
+
+    npm.cmd run db:validate
+    npm.cmd run typecheck
+    npm.cmd run lint
+    npm.cmd test
+    npm.cmd audit
+
+For browser smoke tests, run a development server in one PowerShell window, then in a second window:
+
+    $env:PLAYWRIGHT_BASE_URL = "http://localhost:3000"
+    npm.cmd run test:e2e
+    Remove-Item Env:PLAYWRIGHT_BASE_URL
+
+The E2E checks cover public rendering, anonymous API denial, unsigned webhook rejection, and local demo customer/vendor/admin/delivery views. They do not verify live Supabase or Razorpay.
+
+10. TROUBLESHOOTING
+-------------------
+
+- Port 3000 is in use: open the existing server or stop only the process you own, then start npm.cmd run dev again.
+- Database is unavailable: confirm the dedicated PostgreSQL cluster is running, .env.local exists, and DATABASE_URL points at port 5433; then check /api/health.
+- Prisma says DATABASE_URL is missing: run commands from the project directory and check .env.local spelling.
+- Authentication is not configured: local demo auth is only enabled in development on localhost; restart npm.cmd run dev after editing env values.
+- Email reset is unavailable: configure Supabase Auth and an email provider; local demo mode has no email delivery.
+- Payment is not configured: Razorpay test credentials are absent; configure a disposable test account to test provider checkout.
+- Do not share LOCAL_DEMO_CREDENTIALS.txt, .env.local, or .farmsetu-demo-accounts.json.
+

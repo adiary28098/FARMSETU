@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { submitRazorpayRefund } from "@/lib/finance";
+export async function POST(_request:Request,{params}:{params:Promise<{id:string}>}){let actor;try{actor=await requireRole(["FINANCE_ADMIN","SUPER_ADMIN"]);}catch{return NextResponse.json({error:"Finance admin access required"},{status:403});}const {id}=await params;const refund=await db.refund.findUnique({where:{id}});if(!refund||refund.status!=="FAILED")return NextResponse.json({error:"Failed refund request not found"},{status:404});await db.auditLog.create({data:{actorId:actor.id,action:"REFUND_RETRY_REQUESTED",entity:"Refund",entityId:id}});try{const updated=await submitRazorpayRefund(id);return NextResponse.json({refund:{id:updated.id,status:updated.status,amountPaise:updated.amountPaise}},{status:202});}catch{return NextResponse.json({error:"Provider could not confirm refund. Reconcile using its receipt before another retry."},{status:503});}}

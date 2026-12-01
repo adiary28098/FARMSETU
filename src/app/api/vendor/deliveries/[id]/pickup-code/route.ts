@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { decryptDeliveryOtp } from "@/lib/delivery";
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){let user;try{user=await requireRole(["VENDOR"]);}catch{return NextResponse.json({error:"Vendor authentication required"},{status:403});}const {id}=await params;const seller=await db.seller.findUnique({where:{userId:user.id}});const delivery=await db.delivery.findFirst({where:{id,vendorOrder:{sellerId:seller?.id}},select:{status:true,pickupOtpEncrypted:true}});if(!delivery)return NextResponse.json({error:"Delivery not found"},{status:404});if(!["ASSIGNED","ACCEPTED"].includes(delivery.status)||!delivery.pickupOtpEncrypted)return NextResponse.json({error:"Pickup code is not available"},{status:409});try{return NextResponse.json({pickupCode:decryptDeliveryOtp(delivery.pickupOtpEncrypted)});}catch{return NextResponse.json({error:"OTP encryption is not configured"},{status:503});}}

@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+export async function GET(){let user;try{user=await requireRole(["DELIVERY_PARTNER"]);}catch{return NextResponse.json({error:"Delivery partner authentication required"},{status:403});}const partner=await db.deliveryPartner.findUnique({where:{userId:user.id}});if(!partner)return NextResponse.json({error:"Delivery profile not found"},{status:404});const deliveries=await db.delivery.findMany({where:{partnerId:partner.id,status:{in:["ASSIGNED","ACCEPTED","PICKED_UP","IN_TRANSIT","OUT_FOR_DELIVERY"]}},include:{vendorOrder:{select:{seller:{select:{storeName:true}}}},order:{select:{number:true,addressSnapshot:true}}},orderBy:{createdAt:"desc"},take:50});return NextResponse.json({partner:{status:partner.status,available:partner.available,vehicleType:partner.vehicleType},deliveries});}

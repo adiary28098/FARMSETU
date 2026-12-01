@@ -1,0 +1,2 @@
+import {NextResponse} from "next/server";import{requireRole}from"@/lib/auth";import{db}from"@/lib/db";
+export async function GET(){try{await requireRole(["FINANCE_ADMIN","SUPER_ADMIN"]);}catch{return NextResponse.json({error:"Finance admin access required"},{status:403});}const settlements=await db.vendorSettlement.findMany({where:{status:{in:["PENDING","APPROVED"]}},include:{seller:{select:{storeName:true,slug:true}}},orderBy:{requestedAt:"asc"},take:100});return NextResponse.json({settlements});}

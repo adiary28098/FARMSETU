@@ -1,0 +1,6 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+const schema=z.object({status:z.enum(["APPROVED","REJECTED","SUSPENDED"]),reason:z.string().trim().min(3).max(400)});
+export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){let actor;try{actor=await requireRole(["ADMIN","SUPER_ADMIN","OPERATIONS_ADMIN"]);}catch{return NextResponse.json({error:"Operations admin access required"},{status:403});}const {id}=await params;const parsed=schema.safeParse(await request.json().catch(()=>null));if(!parsed.success)return NextResponse.json({error:"Invalid review decision"},{status:400});const result=await db.$transaction(async tx=>{const changed=await tx.deliveryPartner.updateMany({where:{id,status:"PENDING"},data:{status:parsed.data.status,verifiedAt:parsed.data.status==="APPROVED"?new Date():null}});if(!changed.count)return null;const partner=await tx.deliveryPartner.findUniqueOrThrow({where:{id}});await tx.auditLog.create({data:{actorId:actor.id,action:`DELIVERY_PARTNER_${parsed.data.status}`,entity:"DeliveryPartner",entityId:id,metadata:{reason:parsed.data.reason}}});return partner;});return result?NextResponse.json({partner:result}):NextResponse.json({error:"Pending application not found"},{status:404});}

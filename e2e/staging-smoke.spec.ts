@@ -1,0 +1,96 @@
+﻿import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const targetHost = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").hostname;
+const externalTarget = !["localhost", "127.0.0.1", "::1"].includes(targetHost);
+const localDemoFlows = process.env.FARMSETU_E2E_LOCAL_DEMO === "1";
+
+function localDemoLogin(role: string) {
+  const row = readFileSync("LOCAL_DEMO_CREDENTIALS.txt", "utf8").split(/\r?\n/).find(line => line.startsWith(`${role}: `));
+  if (!row) throw new Error(`Missing local ${role} demo account credentials`);
+  const [email, password] = row.slice(role.length + 2).split(" / ");
+  if (!email || !password) throw new Error(`Invalid local ${role} demo account credentials`);
+  return { email, password };
+}
+
+async function signInAs(page: import("@playwright/test").Page, role: string) {
+  const credentials = localDemoLogin(role);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(credentials.email);
+  await page.getByLabel("Password").fill(credentials.password);
+  const workspace = role === "SUPER_ADMIN" ? "ADMIN" : role;
+  await page.getByLabel("Sign in to").selectOption(workspace);
+  const loginResponse = page.waitForResponse(response => response.url().endsWith("/api/auth/login"));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  expect((await loginResponse).ok()).toBe(true);
+  const destination = role === "CUSTOMER" ? "account" : role === "VENDOR" ? "vendor" : role === "DELIVERY_PARTNER" ? "delivery" : "admin";
+  await expect(page).toHaveURL(new RegExp(`/${destination}$`), { timeout: 20_000 });
+  return credentials;
+}
+
+test("storefront and sign-in pages render", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /good food starts with a fair connection/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
+});
+
+test("admin APIs reject anonymous access", async ({ request }) => {
+  for (const route of ["/api/admin/settings", "/api/vendor/dashboard", "/api/delivery/dashboard", "/api/orders"]) {
+    const response = await request.get(route);
+    expect(response.status(), route).toBe(403);
+  }
+});
+
+test("payment webhook rejects an unsigned event", async ({ request }) => {
+  const response = await request.post("/api/payments/webhook", {
+    headers: { "content-type": "application/json", "x-razorpay-event-id": "e2e-invalid-signature" },
+    data: JSON.stringify({ event: "payment.captured", payload: {} }),
+  });
+  expect(response.status()).toBe(401);
+});
+
+test("local demo customer can sign in and view account/address data", async ({ page }) => {
+  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  const customer = await signInAs(page, "CUSTOMER");
+  await expect(page.getByRole("heading", { name: "Account settings" })).toBeVisible();
+  await expect(page.getByText(customer.email)).toBeVisible();
+  await page.getByRole("link", { name: "Saved addresses" }).click();
+  await expect(page.getByRole("heading", { name: "Saved addresses" })).toBeVisible();
+  await expect(page.getByText("Demo Home")).toBeVisible();
+});
+
+test("local demo vendor can sign in and see the seeded farm product", async ({ page }) => {
+  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  await signInAs(page, "VENDOR");
+  await page.goto("/vendor");
+  await expect(page.getByRole("heading", { name: "Demo Farm" })).toBeVisible();
+  await expect(page.getByText(/Demo Farm Tomatoes/)).toBeVisible();
+});
+
+test("local demo administrator and delivery partner accounts open their workspaces", async ({ page }) => {
+  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  test.setTimeout(120_000);
+  await signInAs(page, "SUPER_ADMIN");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Admin control center" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Super Admin platform settings" })).toBeVisible();
+  const pendingProduct = page.locator("article.product").filter({ hasText: "Demo Pending Chickpeas" });
+  const noPendingProducts = page.getByText("No products waiting for review.", { exact: true });
+  await expect(pendingProduct.or(noPendingProducts)).toBeVisible();
+  if (await pendingProduct.count()) {
+    await pendingProduct.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByRole("status")).toContainText("Review saved and audit logged.");
+  }
+  await page.evaluate(() => fetch("/api/auth/logout", { method: "POST" }));
+  await page.goto("/login");
+  await signInAs(page, "DELIVERY_PARTNER");
+  await page.goto("/delivery");
+  await expect(page.getByRole("heading", { name: "My deliveries" })).toBeVisible();
+  await expect(page.getByText("Profile status: APPROVED")).toBeVisible();
+});
+
+
+

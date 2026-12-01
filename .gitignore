@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.next-qa/
+.next-demo/
+.env
+.env.*
+!.env.example
+coverage/
+playwright-report/
+test-results/
+prisma/*.db
+LOCAL_DEMO_CREDENTIALS.txt
+.farmsetu-demo-accounts.json

@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+const reviewSchema = z.object({ status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]), reason: z.string().trim().min(3).max(500) });
+export async function PATCH(request: Request, { params }: { params: Promise<{id:string}> }) {
+  let actor; try { actor = await requireRole(["ADMIN", "SUPER_ADMIN", "SELLER_VERIFICATION"]); } catch { return NextResponse.json({ error: "Seller verification permission required" }, { status: 403 }); }
+  const { id } = await params; const parsed = reviewSchema.safeParse(await request.json().catch(()=>null));
+  if (!parsed.success) return NextResponse.json({ error: "Provide a review decision and reason", details: parsed.error.flatten() }, { status: 400 });
+  const result = await db.$transaction(async tx => {
+    const changed = await tx.seller.updateMany({ where: { id, status: "PENDING" }, data: { status: parsed.data.status, verifiedAt: parsed.data.status === "APPROVED" ? new Date() : null } });
+    if (!changed.count) return null;
+    const seller = await tx.seller.findUniqueOrThrow({ where: { id } });
+    if (parsed.data.status === "APPROVED") {
+      const owner = await tx.user.findUniqueOrThrow({ where: { id: seller.userId } });
+      if (owner.role !== "VENDOR") await tx.userRoleGrant.upsert({ where: { userId_role: { userId: owner.id, role: owner.role } }, create: { userId: owner.id, role: owner.role }, update: {} });
+      await tx.user.update({ where: { id: owner.id }, data: { role: "VENDOR" } });
+    }
+    await tx.auditLog.create({ data: { actorId: actor.id, action: `SELLER_${parsed.data.status}`, entity: "Seller", entityId: id, metadata: { reason: parsed.data.reason } } });
+    return seller;
+  });
+  return result ? NextResponse.json({ seller: result }) : NextResponse.json({ error: "Pending seller application not found" }, { status: 404 });
+}

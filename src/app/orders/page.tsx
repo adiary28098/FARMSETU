@@ -1,0 +1,6 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { inr } from "@/lib/money";
+type Order={id:string;number:string;status:string;paymentStatus:string;totalPaise:number;createdAt:string;vendorOrders:{seller:{storeName:string};status:string}[]};
+export default function Orders(){const [orders,setOrders]=useState<Order[]>([]);const [error,setError]=useState("");useEffect(()=>{void fetch("/api/orders").then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data.error);setOrders(data.orders);}).catch(e=>setError(e.message));},[]);return <main className="wrap status" style={{textAlign:"left"}}><Link href="/">← FARMSETU</Link><h1>Your orders</h1>{error&&<p role="alert">{error}</p>}{orders.length===0&&!error&&<div className="empty">No orders yet. <Link href="/products">Browse products</Link></div>}{orders.map(o=><Link key={o.id} href={`/orders/${o.id}`} className="product" style={{display:"block",marginBottom:12}}><b>{o.number}</b><p>{new Date(o.createdAt).toLocaleDateString("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"})} · {o.status.replaceAll("_"," ")} · {o.paymentStatus.replaceAll("_"," ")}</p><p>{o.vendorOrders.map(v=>v.seller.storeName).join(", ")}</p><b>{inr(o.totalPaise)}</b></Link>)}</main>}
