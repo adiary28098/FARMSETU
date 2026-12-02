@@ -14,6 +14,7 @@
     "test": "vitest run",
     "db:validate": "node scripts/with-env.mjs prisma validate",
     "db:generate": "node scripts/with-env.mjs prisma generate",
+    "storage:setup": "node scripts/with-env.mjs tsx scripts/setup-product-storage.ts",
     "db:migrate": "node scripts/with-env.mjs prisma migrate dev",
     "db:deploy": "node scripts/with-env.mjs prisma migrate deploy",
     "db:seed": "node scripts/with-env.mjs tsx prisma/seed.ts",

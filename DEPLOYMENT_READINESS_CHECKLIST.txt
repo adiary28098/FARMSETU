@@ -35,10 +35,12 @@ STAGE 0 - DECISIONS AND ACCOUNTS
       [ ] Domain DNS access, if using a custom staging domain
 
 [ ] 0.3 Decide whether the listed gaps below are acceptable for staging.
-      They are not implemented: live GPS/maps, private document uploads,
-      order SMS/email notifications, automated seller bank payouts, and an
-      in-app support workflow. Do not collect documents or promise these
-      services until implemented.
+      They are not implemented: interactive maps/live delivery tracking,
+      private document uploads, order SMS/email notifications, automated
+      seller bank payouts, and an in-app support workflow. Nearby search uses
+      opt-in approximate farm locations; it is not live delivery tracking.
+      Product photos are public uploads; do not collect documents or promise
+      unavailable services.
       [ ] Accept these as out of scope for staging
       [ ] Stop and request implementation before staging
 
@@ -83,6 +85,17 @@ STAGE 1 - CREATE ISOLATED STAGING SERVICES
       [ ] Generated OTP_ENCRYPTION_KEY privately (64 hex characters)
       [ ] Generated CRON_SECRET privately (at least 32 characters)
       Do not write either generated value in this file.
+
+[ ] 1.5 Provision the product-photo bucket in the staging Supabase project.
+      Verify SUPABASE_URL and SUPABASE_SECRET_KEY point to staging. Set
+      FARMSETU_ENV=staging and FARMSETU_EXPECTED_SUPABASE_PROJECT_REF to that
+      project's reference, then run `npm run storage:setup`. The command
+      creates/configures `farmsetu-products` as public read-only to visitors,
+      limited to JPEG/PNG/WebP and 4 MB per object. Do not grant browser roles
+      upload access and never run this against production.
+      [ ] Staging project reference independently checked
+      [ ] Bucket configuration command succeeded
+      [ ] Public read/private write behavior verified
 
 STAGE 2 - CONFIGURE VERCEL STAGING
 ----------------------------------
@@ -160,6 +173,12 @@ STAGE 2 - CONFIGURE VERCEL STAGING
       "prisma migrate deploy" and "next build" both succeed.
       Deployment URL: ____________________________________________________
       Build result: ______________________________________________________
+
+[ ] 2.7 If the catalog has no categories, run `npm run db:seed` from a
+      trusted shell with FARMSETU_ENV=staging and staging-only DATABASE_URL
+      and DIRECT_URL. The seed only upserts the built-in categories.
+      [ ] Staging target verified before seeding
+      [ ] Categories visible in the marketplace
 
 STAGE 3 - CONFIGURE RAZORPAY TEST WEBHOOK
 ----------------------------------------
@@ -246,11 +265,16 @@ PASS/FAIL and a short, redacted result. Do not include customer personal data.
       Result: ____________________________________________________________
 
 [ ] 6.2 Customer: signup, confirm email, login/logout, profile, addresses, cart,
-      order history, account deletion request.
+      order history, account deletion request, nearby search, purchase chart,
+      product-scoped seller messages, and verified product reviews.
       Result: ____________________________________________________________
 
 [ ] 6.3 Seller: apply, approve from admin, add product, moderate product,
-      process order, mark ready for pickup, view settlement balance.
+      upload a product photo, optionally save approximate farm location, reply
+      to buyer messages,
+      process order, mark ready for pickup, view settlement balance and sales
+      chart. Verify public photo access and that anonymous/browser uploads are
+      rejected.
       Result: ____________________________________________________________
 
 [ ] 6.4 Checkout/payment: verify server-calculated total, test-mode Razorpay
@@ -290,8 +314,9 @@ STAGE 7 - PRODUCTION GATE (DO NOT SKIP)
       policy approved.
 [ ] 7.3 Backups and a restore drill verified; monitoring, alerting, and an
       incident/reconciliation owner assigned.
-[ ] 7.4 Confirm business requirements for absent GPS, uploads, notifications,
-      support, and automated payouts. Build any required features before launch.
+[ ] 7.4 Confirm business requirements for absent maps/live delivery GPS,
+      notifications, support, and automated payouts. Build any required
+      features before launch.
 [ ] 7.5 Live Razorpay payments are NOT enabled by this checklist. Current code
       rejects live keys. Obtain explicit approval for a separate code review,
       live-payment implementation, and live-provider test plan.

@@ -3,14 +3,12 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { createLocalDemoSession, isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoPassword } from "@/lib/local-demo-auth";
+import type { Role } from "@prisma/client";
+import { canAccessWorkspace } from "@/lib/roles";
 const credentials = z.object({ email: z.string().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
-const adminRoles = ["ADMIN", "SUPER_ADMIN", "OPERATIONS_ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN", "MARKETING_ADMIN", "PRODUCT_MODERATOR", "SELLER_VERIFICATION", "CONTENT_MANAGER"] as const;
-async function hasSelectedRole(user: { id: string; role: string }, requested: string) {
-  const roles = user.role === "SUPER_ADMIN" ? ["SUPER_ADMIN"] : [user.role];
+async function hasSelectedRole(user: { id: string; role: Role }, requested: Role) {
   const grants = await db.userRoleGrant.findMany({ where: { userId: user.id }, select: { role: true } });
-  const effective = new Set([...roles, ...grants.map(grant => grant.role)]);
-  if (requested === "ADMIN") return adminRoles.some(role => effective.has(role));
-  return effective.has(requested);
+  return canAccessWorkspace(user.role, grants.map(grant => grant.role), requested);
 }
 function redirectFor(role: string) { return role === "CUSTOMER" ? "/account" : role === "VENDOR" ? "/vendor" : role === "DELIVERY_PARTNER" ? "/delivery" : "/admin"; }
 export async function POST(request: Request) {

@@ -4,6 +4,9 @@ import { createHmac } from "node:crypto";
 import { verifyCheckoutSignature, verifyWebhookSignature } from "./razorpay";
 import { canTransitionDelivery, decryptDeliveryOtp, encryptDeliveryOtp, hashDeliveryOtp, verifyDeliveryOtp } from "./delivery";
 import { calculateAvailableSettlementPaise } from "./settlements";
+import { canAccessWorkspace } from "./roles";
+import { distanceKm } from "./geo";
+import { detectProductImageFormat, PRODUCT_IMAGE_MAX_BYTES } from "./product-images";
 
 describe("integer-paise commerce calculations", () => {
   it("calculates commission with half-up paise rounding", () => {
@@ -41,6 +44,19 @@ describe("order state rules", () => {
     expect(canTransitionOrder("PENDING", "DELIVERED")).toBe(false);
     expect(canTransitionOrder("REFUNDED", "PENDING")).toBe(false);
     expect(canTransitionOrder("UNKNOWN", "PENDING")).toBe(false);
+  });
+});
+
+describe("product image validation", () => {
+  it("accepts supported signatures and rejects a spoofed content type", () => {
+    expect(detectProductImageFormat(new Uint8Array([0xff, 0xd8, 0xff, 0]), "image/jpeg")?.extension).toBe("jpg");
+    expect(detectProductImageFormat(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/png")?.extension).toBe("png");
+    expect(detectProductImageFormat(new TextEncoder().encode("RIFFxxxxWEBP"), "image/webp")?.extension).toBe("webp");
+    expect(detectProductImageFormat(new TextEncoder().encode("<svg></svg>"), "image/svg+xml")).toBeNull();
+    expect(detectProductImageFormat(new TextEncoder().encode("<svg></svg>"), "image/png")).toBeNull();
+    const oversizedPng = new Uint8Array(PRODUCT_IMAGE_MAX_BYTES + 1);
+    oversizedPng.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(detectProductImageFormat(oversizedPng, "image/png")).toBeNull();
   });
 });
 
@@ -83,5 +99,25 @@ describe("vendor settlement limits", () => {
     expect(calculateAvailableSettlementPaise(25_000, 5_000)).toBe(20_000);
     expect(calculateAvailableSettlementPaise(2_000, 5_000)).toBe(0);
     expect(() => calculateAvailableSettlementPaise(1, -1)).toThrow(RangeError);
+  });
+});
+
+describe("workspace role access", () => {
+  it("allows Super Admins to enter the admin workspace", () => {
+    expect(canAccessWorkspace("SUPER_ADMIN", [], "ADMIN")).toBe(true);
+  });
+
+  it("allows staff with an admin grant without granting unrelated workspaces", () => {
+    expect(canAccessWorkspace("CUSTOMER", ["FINANCE_ADMIN"], "ADMIN")).toBe(true);
+    expect(canAccessWorkspace("CUSTOMER", ["FINANCE_ADMIN"], "SUPER_ADMIN")).toBe(false);
+    expect(canAccessWorkspace("CUSTOMER", [], "VENDOR")).toBe(false);
+  });
+});
+
+describe("nearby product distance", () => {
+  it("calculates geographic distances and rejects invalid coordinates", () => {
+    expect(distanceKm(19.076, 72.878, 19.076, 72.878)).toBe(0);
+    expect(distanceKm(0, 0, 0, 1)).toBeCloseTo(111.2, 0);
+    expect(() => distanceKm(91, 0, 0, 0)).toThrow(RangeError);
   });
 });

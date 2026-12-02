@@ -5,22 +5,27 @@ FARMSETU is a multi-vendor Indian agricultural marketplace built with Next.js 15
 ## Implemented workflows
 
 - Public storefront, searchable product catalog/details, seller product submission, and administrator product moderation.
-- Supabase sign-up, login, email verification, password reset, profile and saved-address management, and account deletion request/review.
+- Seller product photo uploads to a public Supabase Storage bucket, with a staging-only provisioning command and server-side file checks.
+- Buyer-to-seller conversations tied to a product, with participant-only inbox and reply access.
+- Verified product reviews restricted to customers with paid, delivered orders; only one review per customer/product.
+- Opt-in approximate farm locations and nearby-product search; customer location is used only for the request and is not stored.
+- Monthly seller sales and customer purchase charts based on the financial ledger and paid orders.
+- Customer and farmer/seller sign-up, Supabase login and email verification, password reset, profile and saved-address management, account deletion request/review, and sign-out.
 - Persistent authenticated carts and transactional checkout that groups a purchase into seller orders, checks/decrements stock, applies coupons/configured fees, and creates a Razorpay order.
 - Razorpay payment signature verification, signed/deduplicated webhooks, payment failure/capture handling, and ledger posting.
 - Seller onboarding/review, product and order operations, pickup codes, finance dashboards, settlement request/review/manual transfer recording.
 - Delivery partner onboarding/review, dispatch assignment, encrypted OTP verification, delivery state transitions, and failure lockout.
 - Customers can track seller preparation and delivery status, refreshed automatically while viewing an order; live GPS tracking is not integrated.
 - Administrator operations for seller/product review, finance, refunds, delivery operations, coupons, privacy requests, and platform settings, with audit logging.
-- Initial PostgreSQL migration, category seed, production build, lint/typecheck, and focused unit tests.
+- Prisma/PostgreSQL migrations, category seed, production build, lint/typecheck, and focused unit tests.
 
-AI recommendations, automated notifications, image storage/upload, support, traceability, subscriptions, and external payout automation are not integrated. Refunds use the Razorpay API; seller settlements are recorded after an administrator performs the bank transfer outside the app.
+AI recommendations, automated notifications, support, traceability, subscriptions, live GPS delivery tracking, and external payout automation are not integrated. Product photos can be uploaded to the configured public Supabase bucket or provided as an external URL. Refunds use the Razorpay API; seller settlements are recorded after an administrator performs the bank transfer outside the app.
 
 ## Account roles and workspaces
 
-Public sign-up creates customer accounts only. Seller accounts remain pending until an administrator approves the seller application; approval activates seller workspace access while preserving customer access. The Master Admin can grant or revoke staff roles for existing registered accounts in the admin control center; these changes are audit logged, and Super Admin access cannot be granted from that screen. Login asks which assigned workspace to open and verifies that role server-side.
+Public sign-up supports customers and farmer/seller applications. Farmers can optionally share an approximate farm location, which is rounded before storage and can be removed from the seller workspace. A farmer/seller can sign into the Seller workspace to see the review status; product and order operations remain locked until an administrator approves the application. Approval activates seller workspace access while preserving customer access. The Super Admin can grant or revoke staff roles for existing registered accounts in the admin control center; these changes are audit logged, and Super Admin access cannot be granted from that screen. Login asks which assigned workspace to open and verifies that role server-side. Super Admins can use the Admin / Super Admin sign-in choice.
 
-Customers can view their order history and account/address settings. Sellers can view their full vendor order history, products, settlement availability, and ledger-based sales/refund/commission/net-earnings totals. Admin dashboards expose platform order/customer/seller/product/revenue/commission/refund metrics, with detailed finance and operations queues gated by role.
+Customers can view their order history, account/address settings, purchase chart, messages, nearby products, and verified product reviews. Sellers can view their full vendor order history, products, settlement availability, ledger-based sales/refund/commission/net-earnings totals, monthly sales chart, farm location settings, buyer messages, and photo upload. Sign-out is available from the public header and each account workspace. The storefront includes locally hosted farm and produce illustrations. Admin dashboards expose platform order/customer/seller/product/revenue/commission/refund metrics, with detailed finance and operations queues gated by role.
 ## Setup
 
 For a local real-provider integration test on Windows, follow [LOCAL_SETUP.txt](LOCAL_SETUP.txt). It uses your isolated staging Supabase Auth/database and Razorpay Test Mode credentials. The legacy local sandbox is disabled in the active `.env.local` configuration.

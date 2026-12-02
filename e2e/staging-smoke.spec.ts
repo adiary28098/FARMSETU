@@ -35,6 +35,16 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
+  await page.goto("/signup?type=VENDOR");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByLabel("Farm or store name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share approximate farm location" })).toBeVisible();
+  expect((await page.request.get("/farmsetu-farm.svg")).ok()).toBe(true);
+  await page.goto("/products");
+  await expect(page.getByRole("heading", { name: "Products near me" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await page.goto("/vendor/products/new");
+  await expect(page.getByLabel("Product photo (JPEG, PNG, or WebP; up to 4 MB)")).toBeVisible();
 });
 
 test("admin APIs reject anonymous access", async ({ request }) => {
@@ -42,6 +52,11 @@ test("admin APIs reject anonymous access", async ({ request }) => {
     const response = await request.get(route);
     expect(response.status(), route).toBe(403);
   }
+  expect((await request.get("/api/messages")).status()).toBe(403);
+  expect((await request.patch("/api/vendor/location", { data: {} })).status()).toBe(403);
+  expect((await request.post("/api/vendor/products", { data: {} })).status()).toBe(403);
+  expect((await request.post("/api/products/nearby", { data: {} })).status()).toBe(400);
+  expect((await request.get("/api/products/not-a-product/reviews")).status()).toBe(200);
 });
 
 test("payment webhook rejects an unsigned event", async ({ request }) => {
@@ -76,6 +91,8 @@ test("local demo administrator and delivery partner accounts open their workspac
   await signInAs(page, "SUPER_ADMIN");
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin control center" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Super Admin staff access" })).toBeVisible();
+  await expect(page.getByPlaceholder("Registered user email")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Super Admin platform settings" })).toBeVisible();
   const pendingProduct = page.locator("article.product").filter({ hasText: "Demo Pending Chickpeas" });
   const noPendingProducts = page.getByText("No products waiting for review.", { exact: true });

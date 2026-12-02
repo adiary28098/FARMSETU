@@ -131,6 +131,9 @@ model User {
   orders          Order[]
   cart            Cart?
   auditEvents     AuditLog[]              @relation("AuditActor")
+  reviews         ProductReview[]
+  conversationsAsCustomer Conversation[]   @relation("ConversationCustomer")
+  sentMessages    ConversationMessage[]
 
   @@index([role, active])
 }
@@ -167,6 +170,10 @@ model Seller {
   storeName     String
   slug          String             @unique
   description   String             @default("")
+  locationLat   Float?
+  locationLng   Float?
+  locationName  String?
+  locationState String?
   status        SellerStatus       @default(PENDING)
   commissionBps Int                @default(1000)
   verifiedAt    DateTime?
@@ -178,8 +185,11 @@ model Seller {
   vendorOrders  VendorOrder[]
   ledgerEntries LedgerEntry[]
   settlements   VendorSettlement[]
+  reviews       ProductReview[]
+  conversations Conversation[]
 
   @@index([status])
+  @@index([locationLat, locationLng])
 }
 
 model Category {
@@ -213,6 +223,8 @@ model Product {
   category       Category      @relation(fields: [categoryId], references: [id])
   items          OrderItem[]
   cartItems      CartItem[]
+  reviews        ProductReview[]
+  conversations  Conversation[]
 
   @@index([status, categoryId])
   @@index([sellerId, status])
@@ -242,6 +254,7 @@ model Order {
   deliveries          Delivery[]
   ledgerEntries       LedgerEntry[]
   refunds             Refund[]
+  reviews             ProductReview[]
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -455,4 +468,53 @@ model AccountDeletionRequest {
   user        User                  @relation(fields: [userId], references: [id])
 
   @@index([status, requestedAt])
+}
+
+model ProductReview {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  sellerId  String
+  orderId   String
+  rating    Int
+  body      String   @db.VarChar(1500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  seller    Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt])
+  @@index([sellerId, createdAt])
+}
+
+model Conversation {
+  id         String               @id @default(cuid())
+  customerId String
+  sellerId   String
+  productId  String
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+  customer   User                 @relation("ConversationCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  seller     Seller               @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  product    Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  messages   ConversationMessage[]
+
+  @@unique([customerId, sellerId, productId])
+  @@index([customerId, updatedAt])
+  @@index([sellerId, updatedAt])
+}
+
+model ConversationMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String       @db.VarChar(2000)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }

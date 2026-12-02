@@ -23,13 +23,22 @@ Set these in a private local `.env.local` for local staging verification and as 
 | `SUPABASE_URL` | Required Supabase project URL; server-side Auth client and admin tooling. |
 | `SUPABASE_PUBLISHABLE_KEY` | Required Supabase publishable key for Auth; low privilege, but currently read server-side and should not be prefixed `NEXT_PUBLIC_`. |
 | `SUPABASE_SECRET_KEY` | Server-only Supabase secret key; needed for account deletion and one-time Super Admin provisioning. Never expose to client bundles. |
+| `FARMSETU_EXPECTED_SUPABASE_PROJECT_REF` | Non-secret project reference for the one-time local staging storage setup; must match the host in `SUPABASE_URL`. Do not add it to Vercel. |
 | `RAZORPAY_KEY_ID` | Staging must use a test key beginning `rzp_test_`; the application refuses non-test key IDs. |
 | `RAZORPAY_KEY_SECRET` | Server-only test API secret. |
 | `RAZORPAY_WEBHOOK_SECRET` | Server-only secret configured for the staging webhook endpoint. |
 | `OTP_ENCRYPTION_KEY` | 32 random bytes, hex or base64, for delivery OTP encryption. |
 | `CRON_SECRET` | At least 32 random characters; authorize reservation-expiry scheduled requests. |
 
-`FARMSETU_ENV=development|staging` is required only when intentionally running the category seed. `FARMSETU_BOOTSTRAP_AUTH_ID` is a one-time local provisioning input; do not keep it in Vercel settings. AI, email, SMS, image storage, and payout credentials are not consumed because those integrations are not implemented.
+`FARMSETU_ENV=development|staging` is required only when intentionally running the category seed or provisioning staging image storage. `FARMSETU_BOOTSTRAP_AUTH_ID` is a one-time local provisioning input; do not keep it in Vercel settings. AI, email, SMS, and payout credentials are not consumed because those integrations are not implemented.
+
+### Product image storage (staging setup)
+
+Seller uploads are public product photos (JPEG, PNG, or WebP; up to 4 MB). The Next.js API verifies the seller, file size, declared MIME type, and file signature, then uploads with the server-only Supabase secret key. Browser clients never receive write access to Storage. Anyone can view photos attached to public product listings; do not upload personal or sensitive images.
+
+Before creating the bucket, verify privately that `SUPABASE_URL` and `SUPABASE_SECRET_KEY` point to the separate staging project. Set `FARMSETU_ENV=staging` and `FARMSETU_EXPECTED_SUPABASE_PROJECT_REF` to that project's reference, then run `npm run storage:setup`. The command verifies the project reference in the URL, creates/configures the `farmsetu-products` public bucket, and restricts it to the supported image MIME types and 4 MB per-object limit. It does not run as part of the production build. Do not run it against production. The API returns a configuration error until the bucket exists.
+
+If Supabase is configured with a custom project URL that does not begin with its project reference, create/configure the same public bucket through the Supabase dashboard instead: bucket name `farmsetu-products`, public downloads enabled, 4 MB size limit, and MIME types `image/jpeg`, `image/png`, and `image/webp`. Do not grant browser `anon` or `authenticated` roles upload permissions; uploads go through the authenticated server API.
 
 The project pins Node.js 22.x because the checked-in Supabase packages require Node 22 or later. Runtime Prisma uses `DATABASE_URL`; Prisma migrations use `DIRECT_URL`. For Supabase on Vercel, use the transaction pooler for `DATABASE_URL` (6543, `pgbouncer=true`, low `connection_limit`) and session pooler/direct connection for `DIRECT_URL` (5432). The app accesses business tables through Prisma only; disable Supabase Data API unless another feature needs it. If the Data API is enabled for any public tables, enable and verify RLS policies first.
 
@@ -58,10 +67,10 @@ The category seed is limited to category upserts and refuses to run unless `FARM
 ## Staging verification still required
 
 - Apply migration and inspect actual PostgreSQL tables/indexes/constraints/relations; verify backup restore procedure.
-- Verify Supabase signup/email confirmation/login/logout/reset, server role permissions, account deletion, and private file access. **Storage upload/private-document support is not implemented; no storage bucket or access policy exists.**
+- Verify Supabase signup/email confirmation/login/logout/reset, server role permissions, account deletion, and product photo upload/public-read behavior. Private document uploads are not implemented; do not collect private identity documents.
 - Exercise Razorpay test order creation, success/failure, signature rejection, duplicate webhooks, refund submission/status reconciliation, and late-payment refund after an expired inventory reservation.
 - Run the complete customer/vendor/product/multi-seller/order/delivery/refund/settlement/admin journeys with disposable staging accounts and products.
-- Test cross-customer/vendor isolation, role escalation, malformed input, rate limiting, CSP needs, and audit trail review. No application-level distributed rate limiter or upload validator is implemented; use Supabase Auth limits and a Vercel WAF/rate-limit rule for exposed endpoints until a shared limiter is added.
+- Test cross-customer/vendor isolation, role escalation, malformed input, rate limiting, CSP needs, and audit trail review. No application-level distributed rate limiter is implemented; use Supabase Auth limits and a Vercel WAF/rate-limit rule for exposed endpoints until a shared limiter is added.
 - Confirm staging cron executes and records reservation releases. The payment provider order is not remotely canceled by this app; if payment captures after local expiration, the application records it and submits a full refund instead of fulfilling against released stock. Reconcile provider-side status and refund outcomes operationally.
 
 ## Production launch checklist

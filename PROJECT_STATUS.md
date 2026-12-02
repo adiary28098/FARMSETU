@@ -20,11 +20,11 @@ Updated: 2026-12-02 (Asia/Kolkata)
 | Check | Status | Exact result |
 |---|---|---|
 | Prisma validation | **VERIFIED** | `npm run db:validate` passed. |
-| TypeScript | **VERIFIED** | `npm run typecheck` passed after local demo changes. |
-| ESLint | **VERIFIED** | `npm run lint` passed after local demo changes. |
-| Unit tests | **VERIFIED** | `npm test`: 8 passed. |
-| Playwright | **VERIFIED — LOCAL ONLY** | 6 passed against the development server. Does not validate external providers or full payment/delivery transaction lifecycle. |
-| Production build | **PENDING — NODE 22 RECHECK** | The latest attempt generated Prisma Client and compiled Next.js, then failed in webpack `WasmHash._updateWithBuffer` under the local Node.js 26.14.0 runtime. Deployment is pinned to Node 22.x because of current Supabase package requirements; build was not verified under Node 22. |
+| TypeScript | **VERIFIED — LOCAL ONLY** | `npm run typecheck` passed after the marketplace and upload changes. |
+| ESLint | **VERIFIED — LOCAL ONLY** | `npm run lint` passed after the marketplace and upload changes. |
+| Unit tests | **VERIFIED — LOCAL ONLY** | `npm test`: 12 passed. |
+| Playwright | **VERIFIED — LOCAL ONLY** | 3 smoke/security checks passed; 3 local-demo account checks were skipped. Does not validate external providers or full payment/delivery transaction lifecycle. |
+| Production build | **VERIFIED — LOCAL ONLY** | `NEXT_DIST_DIR=.next-verify npm run build` passed under local Node.js 26.14.0. Deployment remains pinned to Node 22.x; a build on Node 22 and hosted build remain pending. |
 | Dependency audit | **VERIFIED** | Last recorded `npm audit`: 0 vulnerabilities. Re-run after dependency changes. |
 
 ## Remaining staging requirements
@@ -32,11 +32,12 @@ Updated: 2026-12-02 (Asia/Kolkata)
 | Area | Status | Finding |
 |---|---|---|
 | Supabase auth and redirects | **PENDING** | Configure a disposable staging project, auth URL settings, verified email delivery, and test signup/login/logout/password reset and server role checks. |
-| Private uploads/documents | **PENDING** | Upload/private storage is not implemented; do not collect sensitive documents. |
+| Product photo storage | **IMPLEMENTED — NOT LIVE VERIFIED** | Staging-only bucket setup and server-authenticated uploads are implemented. The bucket must be configured and upload/public-read behavior verified on staging. |
+| Private documents | **PENDING** | Private document uploads are not implemented; do not collect sensitive documents. |
 | Razorpay test checkout | **PENDING** | Provide test-only credentials, configure the staging webhook, and verify orders, signatures, duplicate events, failures, refunds, and reconciliation. Live key IDs are rejected by current code. |
 | Full commerce journey | **PENDING** | Run real multi-account vendor onboarding/approval, product moderation, multi-vendor checkout, fulfilment, delivery proof, cancellation/refund, settlement calculation, and admin audit review against staging. |
 | Concurrency/isolation/security | **PENDING** | Add/run integration checks for cross-tenant access, role escalation, concurrent stock reservation, expiry races, duplicate payment/refund events, delivery ownership, rate limits, and ledger invariants. |
-| Staging deployment | **IMPLEMENTED — NOT DEPLOYED** | Vercel instructions/config exist; no Vercel project, provider dashboard, external monitor, backup restore, or hosted deployment was accessed. |
+| Staging deployment | **NOT DEPLOYED — PER USER REQUEST** | User supplied a staging hostname and confirmed separate staging projects and a backup/restore path. This workspace has not accessed the Vercel/Supabase dashboards or verified their environment-variable mapping. |
 | Seller payout | **IMPLEMENTED — MANUAL TRANSFER RECORDING** | Actual bank transfer happens outside FARMSETU; admin records transfer details/UTR afterward. No bank transfer is initiated by code. |
 | Inventory expiry | **IMPLEMENTED — LOCAL CODE VERIFIED** | 20-minute reservation and expiry worker release stock idempotently; scheduled staging execution and provider refund outcome are not live verified. |
 
@@ -46,8 +47,17 @@ See `LOCAL_SETUP.txt` for local demo commands and `DEPLOYMENT.md` for staging co
 
 | Area | Status | Result |
 |---|---|---|
-| Signup and workspace selection | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Signup is customer-only. Seller access activates after seller application approval. Staff role assignment is Master Admin-only, limited to existing registered accounts, audited, and cannot grant Super Admin. Login asks for the target workspace and server-checks effective role grants. |
-| Customer and seller dashboards | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Customer order history remains scoped to the signed-in customer. Seller dashboard includes complete vendor order history, product list, settlement availability, and ledger-derived gross sales/refunds/commission/net earnings. |
-| Admin visibility | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Admin metrics now include captured revenue, platform commission, refunds, and pending orders. Master Admin can manage staff grants from the admin dashboard. |
-| Regression checks | **VERIFIED** | `npm.cmd run typecheck` and `npm.cmd run lint` passed after changes. Browser/unit tests were not rerun for these latest changes. |
+| Signup and workspace selection | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Customer and farmer/seller registration, pending seller applications, login workspace selection, role-checked access, and sign-out are implemented. Super Admin can grant/revoke staff access for existing accounts; grants are audited and cannot create another Super Admin. |
+| Customer and seller dashboards | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Customer orders, nearby products, messages, reviews, and monthly purchase charts are available. Sellers have products/orders, settlement and ledger summaries, monthly sales charts, opt-in approximate farm-location settings, and buyer messages. |
+| Admin visibility | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Admin metrics include captured revenue, commission, refunds, and pending orders. Super Admin staff access controls report loading/errors and audit role changes. |
+| Marketplace features | **IMPLEMENTED — LOCAL CHECKS PENDING** | Product-scoped participant-only conversations, reviews gated by paid/delivered purchases, approximate nearby search, monthly analytics, and server-validated Supabase Storage product photo uploads are implemented. Staging bucket provisioning and live upload behavior still require verification. |
+| Regression checks | **VERIFIED — LOCAL ONLY** | `npm.cmd run db:validate`, `db:generate`, `typecheck`, `lint`, and `test` passed (12 unit tests). Isolated production build and 3 browser smoke checks passed; 3 local-demo account tests were skipped. These do not validate staging database/provider behavior. |
+
+## Deployment blockers and remaining scope
+
+- The marketplace migration `prisma/migrations/20261202143000_marketplace_features/` has not been applied to any database. Before your staging deployment, verify the Vercel environment is wired only to the separate staging database, retain the backup/restore point, and review the migration.
+- Prior `db:deploy` activity against the `.env.local` Supabase URL has an unconfirmed target designation (see the historical audit above). Do not assume it was staging or production; investigate privately before any further migration.
+- No deployment was made (per user request). The user supplied `https://farmsetu-kappa.vercel.app/`, confirmed separate staging projects and a backup/restore path; the app's live connectivity/configuration has not been verified.
+- Maps, live delivery tracking, notifications, support, and automated bank payouts remain unimplemented. Approximate location capture and nearby product search are implemented; they are not live delivery tracking.
+- Unit/build/browser checks are local only. Auth email delivery, database migration application, RLS behavior using the actual staging connection role, checkout, Razorpay, scheduled expiry, and multi-account commerce journeys still require staging verification.
 
