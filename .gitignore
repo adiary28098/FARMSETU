@@ -2,6 +2,7 @@ node_modules/
 .next/
 .next-qa/
 .next-demo/
+.next-deploy/
 .env
 .env.*
 !.env.example
@@ -11,3 +12,5 @@ test-results/
 prisma/*.db
 LOCAL_DEMO_CREDENTIALS.txt
 .farmsetu-demo-accounts.json
+.vercel/
+!.env.example

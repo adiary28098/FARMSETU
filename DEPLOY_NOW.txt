@@ -1,0 +1,176 @@
+﻿FARMSETU - STAGING DEPLOYMENT SETUP (VERCEL + SUPABASE + RAZORPAY TEST)
+=======================================================================
+
+This guide prepares a real STAGING deployment. It does not deploy the site or create provider accounts. Start with staging only: use a new Supabase project/database, test-mode Razorpay credentials, and a separate Vercel staging project. Never paste real secrets into this file or into chat.
+
+IMPORTANT CURRENT LIMITS
+------------------------
+- The code accepts Razorpay TEST keys beginning rzp_test_ only. It will reject live Razorpay keys. A live-money production launch needs a reviewed code change and a separate approval.
+- A Vercel Hobby plan only runs Cron once per day. The app needs reservation expiry about every 10 minutes; use Vercel Pro/Enterprise for the checked-in cron or replace it with an external scheduler that calls the protected endpoint every 10 minutes. Do not deploy the every-10-minute cron on Hobby; Vercel rejects it.
+- Seller bank transfers are performed manually outside FARMSETU; an admin records the UTR/reference afterward.
+- Private document uploads, email/SMS notifications, and automated payouts are not implemented.
+- Do not use DEMO_MODE, LOCAL_DEMO_CREDENTIALS.txt, or the local demo database in Vercel.
+- ACTION ALREADY TAKEN: On 2026-12-02, Prisma reported applying the initial migration to the database URL then present in `.env.local` (a Supabase session-pooler host). The intended environment, backup, and preexisting data were not confirmed. No seed/reset/rollback was run. Confirm the target project and inspect it before any further external operation.
+
+1. PREPARE THE REPOSITORY
+-------------------------
+
+1. Push this project and package-lock.json to a private/approved Git repository.
+2. Confirm the deployment commit includes prisma/schema.prisma with both DATABASE_URL and DIRECT_URL, and package.json pins Node 22.x.
+3. Run in PowerShell from the project folder:
+
+    npm.cmd ci
+    npm.cmd run db:validate
+    npm.cmd run typecheck
+    npm.cmd run lint
+    npm.cmd test
+    npm.cmd run build
+
+4. Do not proceed if any command fails. The latest build here compiled Next.js but failed in webpack's WASM hashing under local Node 26; an earlier attempt hit a Prisma DLL EPERM lock. Use Node 22.x and a clean CI/Vercel build environment. Do not delete a process you do not own.
+
+2. CREATE THE STAGING DATABASE (SUPABASE)
+-----------------------------------------
+
+1. Create a NEW Supabase project dedicated to staging. Choose the project region near the Vercel deployment region. Do not use the local demo PostgreSQL or any production project.
+2. In Supabase Dashboard > Database > Connect, copy the project's pooler host, region, project ref, and port-specific connection details. Enable TLS/SSL for both URLs.
+3. Prefer a dedicated PostgreSQL role for the app/migrations instead of using the dashboard postgres password. In the SQL Editor, use a randomly generated 48-byte hex password. Replace ROLE_PASSWORD below with that value (hex has no SQL quote characters), then run:
+
+    create user "prisma" with password 'ROLE_PASSWORD' bypassrls createdb;
+    grant "prisma" to "postgres";
+    grant usage, create on schema public to "prisma";
+    grant all privileges on all tables in schema public to "prisma";
+    grant all privileges on all sequences in schema public to "prisma";
+    grant all privileges on all routines in schema public to "prisma";
+    alter default privileges for role postgres in schema public grant all on tables to "prisma";
+    alter default privileges for role postgres in schema public grant all on sequences to "prisma";
+    alter default privileges for role postgres in schema public grant all on routines to "prisma";
+
+   Store that password in a password manager. If the role already exists, do not rerun CREATE USER; inspect it and rotate/change it deliberately instead.
+4. Use the Supabase transaction pooler endpoint on port 6543 for DATABASE_URL (Vercel runtime). Use the session pooler endpoint on port 5432 for DIRECT_URL (Prisma migrations). Use the exact host/username format copied from this project's Connect panel; for a custom pooler user it commonly includes prisma.<PROJECT_REF>. URL-encode the password if it contains reserved URL characters.
+5. This application accesses business data with Prisma on the server; it does not need Supabase Data API/PostgREST for its business tables. Keep the Data API disabled if it is not used elsewhere. If you intentionally expose any public-schema tables through the Data API, enable RLS and carefully written owner/role policies before enabling access. Do not use TO authenticated without row-ownership authorization.
+6. In Supabase Dashboard > Authentication > Providers, enable Email and email confirmation. Configure a production-capable SMTP sender before inviting real users.
+7. In Authentication > URL Configuration, set Site URL to the exact staging origin, e.g. https://farmsetu-staging.example.com. Add these exact allowed redirect URLs (replace the hostname):
+
+    https://farmsetu-staging.example.com/auth/callback
+    https://farmsetu-staging.example.com/auth/callback?next=/account/password
+
+   Also add http://localhost:3000/auth/callback only if local development against this Supabase project is needed. Do not add broad wildcard production redirects.
+8. Copy the project's Project URL, publishable key, and server-only secret key privately. The service key must never be prefixed NEXT_PUBLIC_ or shipped to the browser.
+9. Back up the empty staging database or verify the provider restore point before the first migration.
+
+3. CREATE RAZORPAY TEST CONFIGURATION
+-------------------------------------
+
+1. Use Razorpay Test Mode only. Create/copy the test Key ID (must start rzp_test_) and test Key Secret.
+2. After Vercel provides the staging hostname, create a webhook in the Razorpay test dashboard:
+
+    https://farmsetu-staging.example.com/api/payments/webhook
+
+   Subscribe to payment.captured, payment.failed, refund.processed, and refund.failed. Generate a webhook secret and save it privately. Do not reuse the API Key Secret as the webhook secret unless Razorpay explicitly generated that exact value for this webhook.
+3. Payment callbacks alone do not prove payment; the server checks signatures and webhooks. Test payments with Razorpay test instruments only.
+
+4. GENERATE APPLICATION SECRETS
+-------------------------------
+
+In PowerShell, generate and copy the outputs directly into private .env.local or Vercel Project Settings. Do not paste them into this TXT:
+
+    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+Use this for OTP_ENCRYPTION_KEY (64 hex characters, exactly 32 bytes).
+
+    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+Use this for CRON_SECRET (96 hex characters). Generate separate values per environment.
+
+5. ENVIRONMENT FILE TEMPLATE
+----------------------------
+
+For local staging only, copy this template into the ignored .env.local file in the project root, replace every <...> placeholder, and never commit or share the resulting file. For Vercel, add these as private project environment variables instead of uploading an env file. Configure the same staging values for Vercel's Production environment in the separate staging project so its Vercel Cron job can run. Do not set any demo variables.
+
+    NEXT_PUBLIC_APP_URL="https://farmsetu-staging.example.com"
+    DATABASE_URL="postgresql://prisma.<PROJECT_REF>:<URL_ENCODED_ROLE_PASSWORD>@<REGION>.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true&connection_limit=1"
+    DIRECT_URL="postgresql://prisma.<PROJECT_REF>:<URL_ENCODED_ROLE_PASSWORD>@<REGION>.pooler.supabase.com:5432/postgres?sslmode=require"
+    SUPABASE_URL="https://<PROJECT_REF>.supabase.co"
+    SUPABASE_PUBLISHABLE_KEY="<SUPABASE_PUBLISHABLE_KEY>"
+    SUPABASE_SECRET_KEY="<SUPABASE_SERVER_ONLY_SECRET_KEY>"
+    RAZORPAY_KEY_ID="rzp_test_<TEST_KEY_ID_SUFFIX>"
+    RAZORPAY_KEY_SECRET="<RAZORPAY_TEST_API_SECRET>"
+    RAZORPAY_WEBHOOK_SECRET="<RAZORPAY_TEST_WEBHOOK_SECRET>"
+    OTP_ENCRYPTION_KEY="<64_HEX_CHARACTERS_FROM_STEP_4>"
+    CRON_SECRET="<96_HEX_CHARACTERS_FROM_STEP_4>"
+
+Do not copy this template literally with angle-bracket values; replace every placeholder with values from the matching provider. Supabase pooler host, role username format, and project URL are unique to your project. Preserve any query parameters already required in the copied connection strings. SUPABASE_PUBLISHABLE_KEY is a low-privilege key; it is only read by this server-side Auth integration and is not bundled into the browser. SUPABASE_SECRET_KEY and both database URLs must remain server-only.
+
+Do NOT configure these in Vercel:
+
+    DEMO_MODE
+    DEMO_AUTH_SECRET
+    DEMO_USERS_JSON
+    LOCAL_DEMO_SEED
+    FARMSETU_BOOTSTRAP_AUTH_ID
+
+6. CREATE THE VERCEL STAGING PROJECT
+------------------------------------
+
+1. In Vercel, import the approved Git repository into a NEW project. Use a staging branch or the project main branch only if this Vercel project is dedicated to staging. Do not connect the production Vercel project or production secrets.
+2. Under Project Settings > Build and Deployment, select Node.js 22.x. The project dependencies require Node 22 or newer; this project pins 22.x for the deployed runtime.
+3. Assign a staging hostname and wait for HTTPS/domain verification. Set NEXT_PUBLIC_APP_URL to this exact origin (no trailing slash).
+4. Add all 11 variables from Section 5 to the staging project's Production environment. Add Preview only if you deliberately create isolated preview databases/provider projects; do not point arbitrary PR previews at the shared staging DB.
+5. Set Build Command to:
+
+    npm run db:deploy && npm run build
+
+   Keep the npm Install Command and package-lock.json. Prisma migrate deploy applies only checked-in pending migrations; it does not reset the database or run sample seeds. Take/verify a backup before each production-like schema migration. DIRECT_URL is used for migration connectivity; DATABASE_URL is the serverless runtime pooler.
+6. Confirm the project uses the repository root as Root Directory and does not override the Next.js framework settings incorrectly. Deploy to the staging project only.
+7. A successful deployment is not enough. Open https://<staging-host>/api/health and confirm HTTP 200 with database connected. Review Vercel build and function logs for errors; never include secret values in a support ticket.
+
+7. PROVISION THE FIRST MASTER ADMIN
+-----------------------------------
+
+1. In staging, register through the app as a normal customer using a team-controlled email. Verify the email.
+2. In Supabase Authentication > Users, copy that verified user's UUID.
+3. From a trusted local PowerShell shell, set the temporary variables below. DATABASE_URL must point to the staging runtime DB and DIRECT_URL to the same staging project's session/direct DB URL. Double-check project ref and hostname before running: this changes the target user to SUPER_ADMIN and writes an audit log.
+
+    $env:DATABASE_URL = "<STAGING_DATABASE_URL>"
+    $env:DIRECT_URL = "<STAGING_DIRECT_URL>"
+    $env:SUPABASE_URL = "https://<PROJECT_REF>.supabase.co"
+    $env:SUPABASE_SECRET_KEY = "<STAGING_SECRET_KEY>"
+    $env:FARMSETU_BOOTSTRAP_AUTH_ID = "<VERIFIED_USER_UUID>"
+    npm.cmd run admin:provision
+    Remove-Item Env:DATABASE_URL,Env:DIRECT_URL,Env:SUPABASE_URL,Env:SUPABASE_SECRET_KEY,Env:FARMSETU_BOOTSTRAP_AUTH_ID
+
+Do not put these values in project files or Vercel settings. The bootstrap UUID is one-time; remove it from the shell immediately. Sign in via the Admin / Master Admin workspace and verify controls. The provisioning script is intended for a trusted operator, not a public endpoint.
+
+8. VERIFY STAGING AND OPERATIONS
+-------------------------------
+
+- Register a disposable customer; verify confirmation email, sign in/out, password reset, and customer-only order visibility.
+- Provision seller access by seller application and admin approval; verify vendor-only product/order/finance data and no access to another seller's records.
+- Verify admin role grants, revocation, audit logging, and denied role escalation.
+- Verify test order creation, successful and failed test payments, invalid signatures, duplicate webhooks, refund status, and reconciliation.
+- Verify a multi-vendor checkout, stock concurrency, 20-minute reservation expiration, late-payment refund handling, delivery assignment and OTP completion.
+- Verify seller settlement totals against ledger rows. A recorded UTR means a human says a bank transfer occurred; FARMSETU does not transfer the money.
+- Configure a monitor for /api/health. Check Vercel runtime/build logs and Supabase Auth/database logs. Configure automated DB backups and perform a restore drill before production.
+- Configure an expiry scheduler every 10 minutes. The checked-in Vercel cron needs a plan that permits this interval. Vercel Hobby permits only once-daily cron; use Pro/Enterprise or remove the Vercel cron entry and use a secured external scheduler. Requests must send Authorization: Bearer <CRON_SECRET> to /api/cron/expire-checkouts.
+
+9. PRODUCTION IS A SEPARATE RELEASE
+-----------------------------------
+
+Do not point production at staging database/provider accounts. Before production, complete the staging checks, backups/restore, monitoring, privacy/security review, and real operational procedures. Current Razorpay code intentionally refuses live keys, so do not enter live keys and expect checkout to work. Live payments require a reviewed implementation change, test plan, and explicit release approval. Never run prisma migrate reset, db:migrate, demo:seed, or category seeds against production.
+
+REFERENCE FILES
+---------------
+
+- DEPLOYMENT.md: detailed configuration and rollback notes
+- PROJECT_STATUS.md: verified work and remaining gaps
+- SECURITY.md: security assumptions and limitations
+- LOCAL_SETUP.txt: local dummy-account demo only
+- .env.example: local-development placeholders only; do not use its localhost URL in staging
+
+Official documentation consulted (deployment settings may change):
+- Supabase Prisma connections: https://supabase.com/docs/guides/database/prisma
+- Supabase Auth redirect URLs: https://supabase.com/docs/guides/auth/redirect-urls
+- Supabase current breaking changes: https://supabase.com/changelog
+- Vercel Node versions: https://vercel.com/docs/functions/runtimes/node-js/node-js-versions
+- Vercel Cron usage and pricing: https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing
+

@@ -3,10 +3,10 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 async function main() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   const authId = process.env.FARMSETU_BOOTSTRAP_AUTH_ID;
-  if (!url || !serviceKey || !authId) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and FARMSETU_BOOTSTRAP_AUTH_ID in the local environment.");
+  if (!url || !serviceKey || !authId) throw new Error("Set SUPABASE_URL, SUPABASE_SECRET_KEY, and FARMSETU_BOOTSTRAP_AUTH_ID in the local environment.");
   const supabase = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data, error } = await supabase.auth.admin.getUserById(authId);
   if (error || !data.user?.email || !data.user.email_confirmed_at) throw new Error("The selected Supabase account must exist and have a verified email.");

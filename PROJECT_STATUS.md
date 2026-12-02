@@ -1,18 +1,19 @@
 ﻿# FARMSETU staging audit, local demo, and QA
 
-Updated: 2026-12-01 (Asia/Kolkata)
+Updated: 2026-12-02 (Asia/Kolkata)
 
-## Local demo status
+## Historical local sandbox (inactive)
 
 | Area | Status | Exact result |
 |---|---|---|
 | Dedicated local PostgreSQL | **VERIFIED** | Separate cluster at `%LOCALAPPDATA%\FARMSETU\postgres-demo-local`, bound to 127.0.0.1:5433; database `farmsetu`. The existing PostgreSQL service on 5432 was left untouched. |
 | Database migration | **VERIFIED** | `npm run db:deploy` applied the checked-in initial migration to the dedicated demo database. A UTF-8 BOM in the migration initially prevented application; it was removed and the clean apply succeeded. |
+| Configured Supabase database migration | **APPLIED — TARGET NOT CONFIRMED** | On 2026-12-02, `npm run db:deploy` reported applying the initial migration to the DB URL in `.env.local` and identified a Supabase session-pooler host. The staging designation, backup, previous table/data inventory, and post-migration table contents were not verified. No seed/reset/rollback was run. Confirm the Supabase project before deployment. |
 | Demo records | **VERIFIED** | `npm run demo:seed` succeeded. Seeded role accounts, demo farm, approved product, pending moderation product, customer address/cart, and delivery profile. |
-| Local demo sign-in | **VERIFIED — LOCAL DEVELOPMENT ONLY** | Dummy SUPER_ADMIN, CUSTOMER, VENDOR, and DELIVERY_PARTNER credentials are in ignored `LOCAL_DEMO_CREDENTIALS.txt`; hashed records are in ignored `.farmsetu-demo-accounts.json`. Local mode is loopback/development-gated and disabled in production. |
-| Local browser workflows | **VERIFIED** | `npm run test:e2e` against local dev server on port 3001: 6 passed (public/sign-in page, anonymous API denial, invalid webhook rejection, customer address view, vendor product view, admin moderation and delivery workspace). |
-| Supabase | **IMPLEMENTED — NOT LIVE VERIFIED** | Local demo auth bypasses Supabase in development only. No Supabase project/credentials configured; hosted registration confirmation, login, logout, password reset and provider policies remain unverified. Password reset email is unavailable locally. |
-| Razorpay | **IMPLEMENTED — NOT LIVE VERIFIED** | No Razorpay test account/credentials configured. No real order, payment, refund, webhook delivery, or reconciliation was exercised. Local demo does not simulate successful payment. |
+| Local dummy sign-in | **INACTIVE** | `DEMO_*` variables were removed from `.env.local`; generated dummy credential artifacts were removed. The demo-only code/seed remain dormant and are not part of staging configuration. |
+| Prior local browser workflows | **VERIFIED — HISTORICAL** | Earlier `npm run test:e2e` against a local dev server passed 6 checks. Those flows used dummy local accounts and are not evidence of Supabase/Razorpay integration. |
+| Supabase | **CONFIGURED — NOT LIVE VERIFIED** | Current `SUPABASE_URL`, publishable key, and secret key names are configured locally. A read-only Auth health request from this workstation did not produce an HTTP response; no cause was established. Registration, confirmation, login, logout, password reset, and hosted provider policies are unverified. |
+| Razorpay | **IMPLEMENTED — NOT LIVE VERIFIED** | Razorpay credential fields are currently empty locally; no Razorpay test account/credentials are configured. No real order, payment, refund, webhook delivery, or reconciliation was exercised. Local demo does not simulate successful payment. |
 
 ## Code and quality verification
 
@@ -23,7 +24,7 @@ Updated: 2026-12-01 (Asia/Kolkata)
 | ESLint | **VERIFIED** | `npm run lint` passed after local demo changes. |
 | Unit tests | **VERIFIED** | `npm test`: 8 passed. |
 | Playwright | **VERIFIED — LOCAL ONLY** | 6 passed against the development server. Does not validate external providers or full payment/delivery transaction lifecycle. |
-| Production build | **PENDING RECHECK** | Most recent `npm run build` attempt failed when Windows denied renaming Prisma's temporary query-engine DLL (`EPERM`). A Node process already using port 3000 was left running; it was not stopped. Run the build after closing owned Node/Next processes. |
+| Production build | **PENDING — NODE 22 RECHECK** | The latest attempt generated Prisma Client and compiled Next.js, then failed in webpack `WasmHash._updateWithBuffer` under the local Node.js 26.14.0 runtime. Deployment is pinned to Node 22.x because of current Supabase package requirements; build was not verified under Node 22. |
 | Dependency audit | **VERIFIED** | Last recorded `npm audit`: 0 vulnerabilities. Re-run after dependency changes. |
 
 ## Remaining staging requirements
@@ -49,3 +50,4 @@ See `LOCAL_SETUP.txt` for local demo commands and `DEPLOYMENT.md` for staging co
 | Customer and seller dashboards | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Customer order history remains scoped to the signed-in customer. Seller dashboard includes complete vendor order history, product list, settlement availability, and ledger-derived gross sales/refunds/commission/net earnings. |
 | Admin visibility | **IMPLEMENTED — STATIC CHECKS VERIFIED** | Admin metrics now include captured revenue, platform commission, refunds, and pending orders. Master Admin can manage staff grants from the admin dashboard. |
 | Regression checks | **VERIFIED** | `npm.cmd run typecheck` and `npm.cmd run lint` passed after changes. Browser/unit tests were not rerun for these latest changes. |
+

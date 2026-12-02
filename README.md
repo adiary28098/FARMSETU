@@ -23,9 +23,9 @@ Public sign-up creates customer accounts only. Seller accounts remain pending un
 Customers can view their order history and account/address settings. Sellers can view their full vendor order history, products, settlement availability, and ledger-based sales/refund/commission/net-earnings totals. Admin dashboards expose platform order/customer/seller/product/revenue/commission/refund metrics, with detailed finance and operations queues gated by role.
 ## Setup
 
-For the configured dummy account demo on Windows, follow [LOCAL_SETUP.txt](LOCAL_SETUP.txt). It starts a dedicated local PostgreSQL database and uses local-only demo accounts; no Supabase or Razorpay account is needed to inspect the account screens. The local demo auth is development-only and disabled in production.
+For a local real-provider integration test on Windows, follow [LOCAL_SETUP.txt](LOCAL_SETUP.txt). It uses your isolated staging Supabase Auth/database and Razorpay Test Mode credentials. The legacy local sandbox is disabled in the active `.env.local` configuration.
 
-For a real staging environment, configure PostgreSQL, Supabase Auth, and Razorpay test credentials as described in [DEPLOYMENT.md](DEPLOYMENT.md). The app intentionally rejects Razorpay live keys until a reviewed production-payment change is made. Never deploy the local `.env.local` or `LOCAL_DEMO_CREDENTIALS.txt`.
+For a real staging environment, configure PostgreSQL, Supabase Auth, and Razorpay test credentials as described in [DEPLOYMENT.md](DEPLOYMENT.md) and [DEPLOY_NOW.txt](DEPLOY_NOW.txt). Use Node.js 22.x. The app intentionally rejects Razorpay live keys until a reviewed production-payment change is made. Never deploy the local `.env.local` or any local sandbox credentials.
 
 ## Verify locally
 
