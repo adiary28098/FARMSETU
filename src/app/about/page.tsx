@@ -1,2 +1,2 @@
 import Link from "next/link";
-export default function About(){return <main className="wrap status"><Link href="/">← FARMSETU</Link><h1>From Farm to Family</h1><p>FARMSETU is a marketplace concept connecting Indian agricultural producers and customers through transparent digital commerce.</p></main>}
+export default function About(){return <main className="wrap status"><Link href="/">← KhetBazaar</Link><div className="eyebrow">Khet Se Bazaar Tak</div><h1>From Farm to Family</h1><p>KhetBazaar connects Indian agricultural producers and customers through transparent digital commerce. Buyers can discover local products and message sellers directly, while verified sellers manage their marketplace presence and orders.</p></main>}

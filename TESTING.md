@@ -20,7 +20,7 @@ npm run build
 npm run test:e2e
 ```
 
-`test:e2e` uses Playwright against a local production server by default. Set `PLAYWRIGHT_BASE_URL` to target staging. Current browser checks cover public storefront/login rendering, anonymous denial for customer/vendor/delivery/admin APIs, and rejection of an unsigned Razorpay webhook. Local demo account journeys are skipped by default because demo authentication is intentionally disabled in production. To run them, start the app with `npm run dev -- -p 3001`, then set `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3001` and `FARMSETU_E2E_LOCAL_DEMO=1` before running `npm run test:e2e`. The Vitest suite has 8 domain/security helper tests.
+`test:e2e` uses Playwright against a local production server by default. Set `PLAYWRIGHT_BASE_URL` to target staging. Current browser checks cover storefront branding, optional seller signup fields, anonymous denial for customer/vendor/delivery/admin APIs, and rejection of an unsigned Razorpay webhook. Local demo account journeys are skipped by default because demo authentication is intentionally disabled in production. To run them, start the app with `npm run dev -- -p 3001`, then set `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3001` and `FARMSETU_E2E_LOCAL_DEMO=1` before running `npm run test:e2e`. The Vitest suite has 15 domain/security helper tests.
 
 ## Required staging integration tests
 

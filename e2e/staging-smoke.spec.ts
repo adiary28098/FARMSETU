@@ -1,9 +1,9 @@
-﻿import { expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 const targetHost = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").hostname;
 const externalTarget = !["localhost", "127.0.0.1", "::1"].includes(targetHost);
-const localDemoFlows = process.env.FARMSETU_E2E_LOCAL_DEMO === "1";
+const localDemoFlows = process.env.KhetBazaar_E2E_LOCAL_DEMO === "1";
 
 function localDemoLogin(role: string) {
   const row = readFileSync("LOCAL_DEMO_CREDENTIALS.txt", "utf8").split(/\r?\n/).find(line => line.startsWith(`${role}: `));
@@ -30,6 +30,8 @@ async function signInAs(page: import("@playwright/test").Page, role: string) {
 
 test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("Khet Se Bazaar Tak").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /KhetBazaar/ }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: /good food starts with a fair connection/i })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   await page.goto("/login");
@@ -37,14 +39,30 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
   await page.goto("/signup?type=VENDOR");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
-  await expect(page.getByLabel("Farm or store name")).toBeVisible();
+  const storeName = page.getByLabel(/Farm or store name/);
+  await expect(storeName).toBeVisible();
+  await expect(storeName).not.toHaveAttribute("required", "");
+  await expect(page.getByLabel(/Website/)).not.toHaveAttribute("required", "");
   await expect(page.getByRole("button", { name: "Share approximate farm location" })).toBeVisible();
-  expect((await page.request.get("/farmsetu-farm.svg")).ok()).toBe(true);
+  expect((await page.request.get("/khetbazaar-farm.svg")).ok()).toBe(true);
   await page.goto("/products");
   await expect(page.getByRole("heading", { name: "Products near me" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
   await page.goto("/vendor/products/new");
   await expect(page.getByLabel("Product photo (JPEG, PNG, or WebP; up to 4 MB)")).toBeVisible();
+});
+
+test("anonymous cart does not show protected checkout controls", async ({ page }) => {
+  const protectedRequests: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/addresses" || path === "/api/checkout") protectedRequests.push(path);
+  });
+  await page.goto("/cart");
+  await expect(page.getByRole("status")).toContainText("Sign in with a customer account");
+  await expect(page.getByRole("heading", { name: "Checkout" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Add a delivery address" })).toHaveCount(0);
+  expect(protectedRequests).toEqual([]);
 });
 
 test("admin APIs reject anonymous access", async ({ request }) => {
@@ -54,7 +72,10 @@ test("admin APIs reject anonymous access", async ({ request }) => {
   }
   expect((await request.get("/api/messages")).status()).toBe(403);
   expect((await request.patch("/api/vendor/location", { data: {} })).status()).toBe(403);
+  expect((await request.patch("/api/vendor/profile", { data: {} })).status()).toBe(403);
+  expect((await request.post("/api/vendor/verification-document", { data: {} })).status()).toBe(403);
   expect((await request.post("/api/vendor/products", { data: {} })).status()).toBe(403);
+  expect((await request.get("/api/admin/vendors/not-a-seller/verification-document")).status()).toBe(403);
   expect((await request.post("/api/products/nearby", { data: {} })).status()).toBe(400);
   expect((await request.get("/api/products/not-a-product/reviews")).status()).toBe(200);
 });
@@ -68,7 +89,7 @@ test("payment webhook rejects an unsigned event", async ({ request }) => {
 });
 
 test("local demo customer can sign in and view account/address data", async ({ page }) => {
-  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  test.skip(externalTarget || !localDemoFlows, "Set KhetBazaar_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
   const customer = await signInAs(page, "CUSTOMER");
   await expect(page.getByRole("heading", { name: "Account settings" })).toBeVisible();
   await expect(page.getByText(customer.email)).toBeVisible();
@@ -78,7 +99,7 @@ test("local demo customer can sign in and view account/address data", async ({ p
 });
 
 test("local demo vendor can sign in and see the seeded farm product", async ({ page }) => {
-  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  test.skip(externalTarget || !localDemoFlows, "Set KhetBazaar_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
   await signInAs(page, "VENDOR");
   await page.goto("/vendor");
   await expect(page.getByRole("heading", { name: "Demo Farm" })).toBeVisible();
@@ -86,7 +107,7 @@ test("local demo vendor can sign in and see the seeded farm product", async ({ p
 });
 
 test("local demo administrator and delivery partner accounts open their workspaces", async ({ page }) => {
-  test.skip(externalTarget || !localDemoFlows, "Set FARMSETU_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
+  test.skip(externalTarget || !localDemoFlows, "Set KhetBazaar_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
   test.setTimeout(120_000);
   await signInAs(page, "SUPER_ADMIN");
   await page.goto("/admin");

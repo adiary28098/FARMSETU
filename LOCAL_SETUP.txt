@@ -1,4 +1,4 @@
-FARMSETU - RUN A REAL STAGING INTEGRATION LOCALLY (WINDOWS)
+KHETBAZAAR - RUN A REAL STAGING INTEGRATION LOCALLY (WINDOWS)
 =========================================================
 
 This guide runs the application locally against your real Supabase Auth and a dedicated staging PostgreSQL database. Do not use demo accounts, local demo seeds, production customer data, or live Razorpay credentials. Keep provider values private.

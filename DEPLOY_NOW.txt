@@ -1,4 +1,4 @@
-﻿FARMSETU - STAGING DEPLOYMENT SETUP (VERCEL + SUPABASE + RAZORPAY TEST)
+KHETBAZAAR - STAGING DEPLOYMENT SETUP (VERCEL + SUPABASE + RAZORPAY TEST)
 =======================================================================
 
 This guide prepares a real STAGING deployment. It does not deploy the site or create provider accounts. Start with staging only: use a new Supabase project/database, test-mode Razorpay credentials, and a separate Vercel staging project. Never paste real secrets into this file or into chat.
@@ -7,8 +7,8 @@ IMPORTANT CURRENT LIMITS
 ------------------------
 - The code accepts Razorpay TEST keys beginning rzp_test_ only. It will reject live Razorpay keys. A live-money production launch needs a reviewed code change and a separate approval.
 - A Vercel Hobby plan only runs Cron once per day. The app needs reservation expiry about every 10 minutes; use Vercel Pro/Enterprise for the checked-in cron or replace it with an external scheduler that calls the protected endpoint every 10 minutes. Do not deploy the every-10-minute cron on Hobby; Vercel rejects it.
-- Seller bank transfers are performed manually outside FARMSETU; an admin records the UTR/reference afterward.
-- Private document uploads, email/SMS notifications, and automated payouts are not implemented.
+- Seller bank transfers are performed manually outside KhetBazaar; an admin records the UTR/reference afterward.
+- Private seller verification uploads are implemented; provision and verify the private bucket before collecting real documents. Email/SMS notifications and automated payouts are not implemented.
 - Do not use DEMO_MODE, LOCAL_DEMO_CREDENTIALS.txt, or the local demo database in Vercel.
 - ACTION ALREADY TAKEN: On 2026-12-02, Prisma reported applying the initial migration to the database URL then present in `.env.local` (a Supabase session-pooler host). The intended environment, backup, and preexisting data were not confirmed. No seed/reset/rollback was run. Confirm the target project and inspect it before any further external operation.
 
@@ -49,10 +49,10 @@ IMPORTANT CURRENT LIMITS
 4. Use the Supabase transaction pooler endpoint on port 6543 for DATABASE_URL (Vercel runtime). Use the session pooler endpoint on port 5432 for DIRECT_URL (Prisma migrations). Use the exact host/username format copied from this project's Connect panel; for a custom pooler user it commonly includes prisma.<PROJECT_REF>. URL-encode the password if it contains reserved URL characters.
 5. This application accesses business data with Prisma on the server; it does not need Supabase Data API/PostgREST for its business tables. Keep the Data API disabled if it is not used elsewhere. If you intentionally expose any public-schema tables through the Data API, enable RLS and carefully written owner/role policies before enabling access. Do not use TO authenticated without row-ownership authorization.
 6. In Supabase Dashboard > Authentication > Providers, enable Email and email confirmation. Configure a production-capable SMTP sender before inviting real users.
-7. In Authentication > URL Configuration, set Site URL to the exact staging origin, e.g. https://farmsetu-staging.example.com. Add these exact allowed redirect URLs (replace the hostname):
+7. In Authentication > URL Configuration, set Site URL to the exact staging origin, e.g. https://khetbazaar-staging.example.com. Add these exact allowed redirect URLs (replace the hostname):
 
-    https://farmsetu-staging.example.com/auth/callback
-    https://farmsetu-staging.example.com/auth/callback?next=/account/password
+    https://khetbazaar-staging.example.com/auth/callback
+    https://khetbazaar-staging.example.com/auth/callback?next=/account/password
 
    Also add http://localhost:3000/auth/callback only if local development against this Supabase project is needed. Do not add broad wildcard production redirects.
 8. Copy the project's Project URL, publishable key, and server-only secret key privately. The service key must never be prefixed NEXT_PUBLIC_ or shipped to the browser.
@@ -64,7 +64,7 @@ IMPORTANT CURRENT LIMITS
 1. Use Razorpay Test Mode only. Create/copy the test Key ID (must start rzp_test_) and test Key Secret.
 2. After Vercel provides the staging hostname, create a webhook in the Razorpay test dashboard:
 
-    https://farmsetu-staging.example.com/api/payments/webhook
+    https://khetbazaar-staging.example.com/api/payments/webhook
 
    Subscribe to payment.captured, payment.failed, refund.processed, and refund.failed. Generate a webhook secret and save it privately. Do not reuse the API Key Secret as the webhook secret unless Razorpay explicitly generated that exact value for this webhook.
 3. Payment callbacks alone do not prove payment; the server checks signatures and webhooks. Test payments with Razorpay test instruments only.
@@ -87,7 +87,7 @@ Use this for CRON_SECRET (96 hex characters). Generate separate values per envir
 
 For local staging only, copy this template into the ignored .env.local file in the project root, replace every <...> placeholder, and never commit or share the resulting file. For Vercel, add these as private project environment variables instead of uploading an env file. Configure the same staging values for Vercel's Production environment in the separate staging project so its Vercel Cron job can run. Do not set any demo variables.
 
-    NEXT_PUBLIC_APP_URL="https://farmsetu-staging.example.com"
+    NEXT_PUBLIC_APP_URL="https://khetbazaar-staging.example.com"
     DATABASE_URL="postgresql://prisma.<PROJECT_REF>:<URL_ENCODED_ROLE_PASSWORD>@<REGION>.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true&connection_limit=1"
     DIRECT_URL="postgresql://prisma.<PROJECT_REF>:<URL_ENCODED_ROLE_PASSWORD>@<REGION>.pooler.supabase.com:5432/postgres?sslmode=require"
     SUPABASE_URL="https://<PROJECT_REF>.supabase.co"
@@ -145,11 +145,12 @@ Do not put these values in project files or Vercel settings. The bootstrap UUID 
 -------------------------------
 
 - Register a disposable customer; verify confirmation email, sign in/out, password reset, and customer-only order visibility.
+- Provision both Storage buckets with `npm run storage:setup`; test seller proof upload, short-lived reviewer preview, approval/rejection, and proof deletion using disposable documents.
 - Provision seller access by seller application and admin approval; verify vendor-only product/order/finance data and no access to another seller's records.
 - Verify admin role grants, revocation, audit logging, and denied role escalation.
 - Verify test order creation, successful and failed test payments, invalid signatures, duplicate webhooks, refund status, and reconciliation.
 - Verify a multi-vendor checkout, stock concurrency, 20-minute reservation expiration, late-payment refund handling, delivery assignment and OTP completion.
-- Verify seller settlement totals against ledger rows. A recorded UTR means a human says a bank transfer occurred; FARMSETU does not transfer the money.
+- Verify seller settlement totals against ledger rows. A recorded UTR means a human says a bank transfer occurred; KhetBazaar does not transfer the money.
 - Configure a monitor for /api/health. Check Vercel runtime/build logs and Supabase Auth/database logs. Configure automated DB backups and perform a restore drill before production.
 - Configure an expiry scheduler every 10 minutes. The checked-in Vercel cron needs a plan that permits this interval. Vercel Hobby permits only once-daily cron; use Pro/Enterprise or remove the Vercel cron entry and use a secured external scheduler. Requests must send Authorization: Bearer <CRON_SECRET> to /api/cron/expire-checkouts.
 

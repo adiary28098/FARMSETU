@@ -41,6 +41,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ slug
         <p>{product.description}</p>
         <p><b>{inr(product.pricePaise)}</b> / {product.unit}</p>
         <p>Sold by <b>{product.seller.storeName}</b></p>
+        {product.seller.website && <p><a href={product.seller.website} target="_blank" rel="noreferrer">Visit seller website ↗</a></p>}
         <p>{product.stock} {product.unit} available</p>
         {product.seller.locationName && <p>Farm location: {product.seller.locationName}{product.seller.locationState ? `, ${product.seller.locationState}` : ""}</p>}
         <p aria-label="Average customer rating">

@@ -1,4 +1,4 @@
-﻿FARMSETU DEPLOYMENT READINESS CHECKLIST
+KHETBAZAAR DEPLOYMENT READINESS CHECKLIST
 =======================================
 
 Purpose
@@ -24,7 +24,7 @@ IMPORTANT SECURITY RULES
 STAGE 0 - DECISIONS AND ACCOUNTS
 -------------------------------
 [ ] 0.1 Choose a staging hostname, for example:
-        https://farmsetu-staging.example.com
+        https://khetbazaar-staging.example.com
       Staging hostname: _________________________________________________
 
 [ ] 0.2 Create or confirm access to:
@@ -36,11 +36,12 @@ STAGE 0 - DECISIONS AND ACCOUNTS
 
 [ ] 0.3 Decide whether the listed gaps below are acceptable for staging.
       They are not implemented: interactive maps/live delivery tracking,
-      private document uploads, order SMS/email notifications, automated
+      order SMS/email notifications, automated
       seller bank payouts, and an in-app support workflow. Nearby search uses
       opt-in approximate farm locations; it is not live delivery tracking.
-      Product photos are public uploads; do not collect documents or promise
-      unavailable services.
+      Seller proof upload is implemented with private storage and deletion
+      after review, but must be configured and verified on staging. Product
+      photos are public uploads.
       [ ] Accept these as out of scope for staging
       [ ] Stop and request implementation before staging
 
@@ -86,13 +87,14 @@ STAGE 1 - CREATE ISOLATED STAGING SERVICES
       [ ] Generated CRON_SECRET privately (at least 32 characters)
       Do not write either generated value in this file.
 
-[ ] 1.5 Provision the product-photo bucket in the staging Supabase project.
+[ ] 1.5 Provision product-photo and private seller-proof buckets in the staging Supabase project.
       Verify SUPABASE_URL and SUPABASE_SECRET_KEY point to staging. Set
       FARMSETU_ENV=staging and FARMSETU_EXPECTED_SUPABASE_PROJECT_REF to that
       project's reference, then run `npm run storage:setup`. The command
-      creates/configures `farmsetu-products` as public read-only to visitors,
-      limited to JPEG/PNG/WebP and 4 MB per object. Do not grant browser roles
-      upload access and never run this against production.
+      creates/configures `farmsetu-products` as public read-only to visitors
+      (JPEG/PNG/WebP, 4 MB) and `khetbazaar-seller-verification` as private
+      (PDF/JPEG/PNG/WebP, 5 MB). Do not grant browser roles upload access and
+      never run this against production.
       [ ] Staging project reference independently checked
       [ ] Bucket configuration command succeeded
       [ ] Public read/private write behavior verified
@@ -293,7 +295,7 @@ PASS/FAIL and a short, redacted result. Do not include customer personal data.
       Result: ____________________________________________________________
 
 [ ] 6.7 Settlements: test request, finance review, completion/rejection, and
-      ledger balance. Bank transfer itself is manual and outside FARMSETU.
+      ledger balance. Bank transfer itself is manual and outside KhetBazaar.
       Result: ____________________________________________________________
 
 [ ] 6.8 Access control: verify a customer cannot access another customer's

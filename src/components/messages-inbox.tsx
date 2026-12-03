@@ -17,13 +17,20 @@ export function MessagesInbox() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void fetch("/api/messages")
-      .then(async response => {
+    async function load() {
+      try {
+        const response = await fetch("/api/messages", { cache: "no-store" });
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Could not load messages.");
         setConversations(body.conversations);
-      })
-      .catch(reason => setError(reason instanceof Error ? reason.message : "Could not load messages."));
+        setError("");
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not load messages.");
+      }
+    }
+    void load();
+    const interval = window.setInterval(() => void load(), 15_000);
+    return () => window.clearInterval(interval);
   }, []);
 
   return <main className="wrap status" style={{ textAlign: "left" }}>

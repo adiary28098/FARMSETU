@@ -20,13 +20,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       customer: { select: { id: true, name: true } },
       seller: { select: { id: true, userId: true, storeName: true } },
       product: { select: { id: true, name: true, slug: true } },
-      messages: { orderBy: { createdAt: "asc" }, take: 200, include: { sender: { select: { id: true, name: true } } } },
+      messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200, include: { sender: { select: { id: true, name: true } } } },
     },
   });
   if (!conversation || (conversation.customerId !== user.id && conversation.seller.userId !== user.id)) {
     return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
   }
-  return NextResponse.json({ conversation, viewerId: user.id });
+  return NextResponse.json({
+    conversation: { ...conversation, messages: [...conversation.messages].reverse() },
+    viewerId: user.id,
+  });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

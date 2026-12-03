@@ -4,6 +4,11 @@ import {
   PRODUCT_IMAGE_MAX_BYTES,
   PRODUCT_IMAGE_MIME_TYPES,
 } from "../src/lib/product-images";
+import {
+  SELLER_VERIFICATION_BUCKET,
+  SELLER_VERIFICATION_MAX_BYTES,
+  SELLER_VERIFICATION_MIME_TYPES,
+} from "../src/lib/seller-verification";
 
 async function main() {
   if (process.env.FARMSETU_ENV !== "staging") {
@@ -41,7 +46,24 @@ async function main() {
     if (error) throw new Error(`Could not configure staging product-image bucket: ${error.message}`);
   }
 
-  console.log(`Configured public product-image bucket "${PRODUCT_IMAGE_BUCKET}" for Supabase project ${expectedProjectRef}.`);
+  const verificationBucketExists = buckets.some(bucket => bucket.name === SELLER_VERIFICATION_BUCKET);
+  if (!verificationBucketExists) {
+    const { error } = await supabase.storage.createBucket(SELLER_VERIFICATION_BUCKET, {
+      public: false,
+      fileSizeLimit: SELLER_VERIFICATION_MAX_BYTES,
+      allowedMimeTypes: [...SELLER_VERIFICATION_MIME_TYPES],
+    });
+    if (error) throw new Error(`Could not create private seller-verification bucket: ${error.message}`);
+  } else {
+    const { error } = await supabase.storage.updateBucket(SELLER_VERIFICATION_BUCKET, {
+      public: false,
+      fileSizeLimit: SELLER_VERIFICATION_MAX_BYTES,
+      allowedMimeTypes: [...SELLER_VERIFICATION_MIME_TYPES],
+    });
+    if (error) throw new Error(`Could not configure private seller-verification bucket: ${error.message}`);
+  }
+
+  console.log(`Configured product photos and private seller-verification storage for Supabase project ${expectedProjectRef}.`);
 }
 
 main().catch(error => {

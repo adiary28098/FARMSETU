@@ -1,16 +1,17 @@
-﻿# FARMSETU
+# KhetBazaar
 
-FARMSETU is a multi-vendor Indian agricultural marketplace built with Next.js 15, TypeScript, PostgreSQL/Prisma, Supabase Auth, and Razorpay. Prices are stored in integer paise and displayed in INR.
+KhetBazaar (Khet Se Bazaar Tak) is a multi-vendor Indian agricultural marketplace built with Next.js 15, TypeScript, PostgreSQL/Prisma, Supabase Auth, and Razorpay. Prices are stored in integer paise and displayed in INR.
 
 ## Implemented workflows
 
 - Public storefront, searchable product catalog/details, seller product submission, and administrator product moderation.
-- Seller product photo uploads to a public Supabase Storage bucket, with a staging-only provisioning command and server-side file checks.
-- Buyer-to-seller conversations tied to a product, with participant-only inbox and reply access.
+- Seller product photo uploads to a public Supabase Storage bucket and seller-proof uploads to a private bucket, with server-side file-signature checks and private proofs deleted after review.
+- Optional account and seller registration details that can be completed or edited later.
+- Buyer-to-seller conversations tied to a product, with participant-only inbox/reply access and automatic refresh while open.
 - Verified product reviews restricted to customers with paid, delivered orders; only one review per customer/product.
 - Opt-in approximate farm locations and nearby-product search; customer location is used only for the request and is not stored.
 - Monthly seller sales and customer purchase charts based on the financial ledger and paid orders.
-- Customer and farmer/seller sign-up, Supabase login and email verification, password reset, profile and saved-address management, account deletion request/review, and sign-out.
+- Customer and farmer/seller sign-up with optional phone/store details, Supabase login and email verification, password reset, editable profiles and saved addresses, account deletion request/review, and sign-out.
 - Persistent authenticated carts and transactional checkout that groups a purchase into seller orders, checks/decrements stock, applies coupons/configured fees, and creates a Razorpay order.
 - Razorpay payment signature verification, signed/deduplicated webhooks, payment failure/capture handling, and ledger posting.
 - Seller onboarding/review, product and order operations, pickup codes, finance dashboards, settlement request/review/manual transfer recording.

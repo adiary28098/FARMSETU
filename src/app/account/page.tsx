@@ -4,8 +4,9 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { MonthlyChart, type MonthlyPoint } from "@/components/monthly-chart";
 import { SignOutButton } from "@/components/sign-out-button";
+import { SellerProfileForm, type SellerProfile } from "@/components/seller-profile-form";
 
-type Profile = { name: string; email: string; phone: string | null; role: string; roles: string[] };
+type Profile = { name: string; email: string; phone: string | null; role: string; roles: string[]; seller: SellerProfile | null };
 
 export default function Account() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -42,7 +43,7 @@ export default function Account() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not save profile.");
-      setProfile({ ...body.profile, roles: profile?.roles ?? [body.profile.role] });
+      setProfile(current => current ? { ...current, ...body.profile, roles: current.roles } : { ...body.profile, roles: [body.profile.role], seller: null });
       setMessage("Profile saved.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save profile.");
@@ -67,17 +68,18 @@ export default function Account() {
   const adminRoles = ["ADMIN", "SUPER_ADMIN", "OPERATIONS_ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN", "MARKETING_ADMIN", "PRODUCT_MODERATOR", "SELLER_VERIFICATION", "CONTENT_MANAGER"];
 
   return <main className="wrap status" style={{ textAlign: "left" }}>
-    <Link href="/">← FARMSETU</Link>
+    <Link href="/">← KhetBazaar</Link>
     <h1>Account settings</h1>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {profile && <>
       <p>{profile.email} · {profile.role.replaceAll("_", " ")}</p>
       <form onSubmit={event => void save(event)} style={{ display: "grid", gap: 12, maxWidth: 480 }}>
-        <label>Name<input className="forminput" name="name" defaultValue={profile.name} required /></label>
-        <label>Indian phone<input className="forminput" name="phone" defaultValue={profile.phone ?? ""} required /></label>
+        <label>Name<input className="forminput" name="name" defaultValue={profile.name} minLength={2} maxLength={100} required /></label>
+        <label>Indian phone (optional)<input className="forminput" name="phone" type="tel" pattern="(\+91)?[6-9][0-9]{9}" defaultValue={profile.phone ?? ""} /></label>
         <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
+      {profile.seller && <SellerProfileForm initialSeller={profile.seller} />}
       <p style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
         <Link href="/messages">Messages</Link>
         <Link href="/account/addresses">Saved addresses</Link>

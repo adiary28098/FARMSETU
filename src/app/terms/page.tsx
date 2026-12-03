@@ -1,2 +1,2 @@
 import Link from "next/link";
-export default function Terms(){return <main className="wrap status"><Link href="/">← FARMSETU</Link><h1>Terms of service</h1><p>Terms draft. Publish reviewed marketplace, seller, refund, and delivery terms before production launch.</p></main>}
+export default function Terms(){return <main className="wrap status"><Link href="/">← KhetBazaar</Link><h1>Terms of service</h1><p>Seller accounts are subject to verification before products can be listed. Keep listings accurate, use direct messages respectfully, and submit only proof documents you are authorized to share. Orders, payment, cancellation, refund, and delivery terms require operator review and publication before production launch.</p></main>}

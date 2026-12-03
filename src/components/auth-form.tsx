@@ -37,7 +37,8 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice(""); setBusy(true);
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
     try {
       const response = await fetch(endpoint, {
@@ -50,10 +51,10 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
       });
       const result = await response.json();
       if (!response.ok) { setError(result.error ?? "Request failed"); return; }
-      if (mode === "signup") { setNotice(result.message); return; }
+      if (mode === "signup") { setNotice(result.message); formElement.reset(); return; }
       router.push(result.redirect ?? "/account"); router.refresh();
     } catch {
-      setError("Could not reach FARMSETU. Check your connection and try again.");
+      setError("Could not reach KhetBazaar. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -62,9 +63,11 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
     {mode === "signup" && <label>Full name<input required name="name" autoComplete="name" minLength={2} maxLength={100} className="forminput"/></label>}
     <label>{mode === "signup" ? "Account type" : "Sign in to"}<select name="accountType" value={accountType} onChange={event => { if (selectAccountType(event.target.value)) setAccountType(event.target.value); }} className="forminput"><option value="CUSTOMER">Customer</option>{mode === "login" ? <><option value="VENDOR">Seller / farmer</option><option value="DELIVERY_PARTNER">Delivery partner</option><option value="ADMIN">Admin / Super Admin</option></> : <option value="VENDOR">Farmer / seller</option>}</select></label>
     {mode === "signup" && accountType === "VENDOR" && <>
-      <label>Farm or store name<input required name="storeName" minLength={2} maxLength={100} autoComplete="organization" className="forminput"/></label>
-      <label>Store web address<input required name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={100} placeholder="green-valley-farms" className="forminput"/><small>Use lowercase letters, numbers, and hyphens.</small></label>
-      <label>Tell buyers about your farm or products<textarea required name="description" minLength={20} maxLength={2000} rows={4} className="forminput"/></label>
+      <p>Seller details are optional now. You can complete them from your account after signing up.</p>
+      <label>Farm or store name (optional)<input name="storeName" minLength={2} maxLength={100} autoComplete="organization" className="forminput"/></label>
+      <label>Store web address (optional)<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={100} placeholder="green-valley-farms" className="forminput"/><small>Use lowercase letters, numbers, and hyphens.</small></label>
+      <label>Website (optional)<input name="website" type="url" maxLength={2048} placeholder="https://example.com" className="forminput"/></label>
+      <label>Tell buyers about your farm or products (optional)<textarea name="description" maxLength={2000} rows={4} className="forminput"/></label>
       <label>Village or district (optional)<input name="locationName" maxLength={120} className="forminput"/></label>
       <label>State (optional)<input name="locationState" maxLength={80} className="forminput"/></label>
       <div>
@@ -74,11 +77,11 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
       <small>Your seller profile will be reviewed before products can be listed.</small>
     </>}
     <label>Email<input required name="email" type="email" autoComplete="email" className="forminput"/></label>
-    {mode === "signup" && <label>Indian mobile number<input required name="phone" type="tel" autoComplete="tel" placeholder="9876543210" pattern="(\+91)?[6-9][0-9]{9}" className="forminput"/></label>}
+    {mode === "signup" && <label>Indian mobile number (optional)<input name="phone" type="tel" autoComplete="tel" placeholder="9876543210" pattern="(\+91)?[6-9][0-9]{9}" className="forminput"/></label>}
     <label>Password<input required name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 10 : 1} maxLength={128} className="forminput"/></label>
     <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? accountType === "VENDOR" ? "Create farmer / seller account" : "Create account" : "Sign in"}</button>
     {error && <p role="alert" style={{color:"#a12929"}}>{error}</p>}{notice && <p role="status">{notice}</p>}
-    <p>{mode === "signup" ? <>Already registered? <Link href="/login">Sign in</Link></> : <>New to FARMSETU? <Link href="/signup">Create an account</Link> Â· <Link href="/reset-password">Forgot password?</Link></>}</p>
+    <p>{mode === "signup" ? <>Already registered? <Link href="/login">Sign in</Link></> : <>New to KhetBazaar? <Link href="/signup">Create an account</Link> Â· <Link href="/reset-password">Forgot password?</Link></>}</p>
   </form>;
 }
 

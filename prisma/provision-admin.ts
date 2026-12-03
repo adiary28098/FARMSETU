@@ -16,6 +16,6 @@ async function main() {
     ? await prisma.user.update({ where: { id: existing.id }, data: { authId, role: "SUPER_ADMIN", active: true } })
     : await prisma.user.create({ data: { authId, email: data.user.email.toLowerCase(), name: String(data.user.user_metadata?.name ?? data.user.email), role: "SUPER_ADMIN" } });
   await prisma.auditLog.create({ data: { actorId: user.id, action: "SUPER_ADMIN_BOOTSTRAPPED", entity: "User", entityId: user.id } });
-  console.log(`FARMSETU Super Admin provisioned for ${user.email}. Remove FARMSETU_BOOTSTRAP_AUTH_ID from your environment.`);
+  console.log(`KhetBazaar Super Admin provisioned for ${user.email}. Remove FARMSETU_BOOTSTRAP_AUTH_ID from your environment.`);
 }
 main().catch(error => { console.error(error instanceof Error ? error.message : "Admin provisioning failed"); process.exitCode = 1; }).finally(async () => prisma.$disconnect());

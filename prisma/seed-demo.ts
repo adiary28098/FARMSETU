@@ -44,7 +44,7 @@ async function main() {
   if (!vendorId || !customerId || !deliveryUserId) throw new Error("Missing required demo account roles.");
   const seller = await prisma.seller.upsert({
     where: { userId: vendorId },
-    create: { userId: vendorId, storeName: "Demo Farm", slug: "demo-farm", description: "A local-only sample farm for testing FARMSETU.", status: "APPROVED", verifiedAt: new Date() },
+    create: { userId: vendorId, storeName: "Demo Farm", slug: "demo-farm", description: "A local-only sample farm for testing KhetBazaar.", status: "APPROVED", verifiedAt: new Date() },
     update: { storeName: "Demo Farm", slug: "demo-farm", status: "APPROVED", verifiedAt: new Date() },
   });
   const vegetables = await prisma.category.findUniqueOrThrow({ where: { slug: "vegetables" } });

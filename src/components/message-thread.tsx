@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 type Thread = {
   id: string;
@@ -16,18 +16,28 @@ export function MessageThread({ conversationId }: { conversationId: string }) {
   const [viewerId, setViewerId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const response = await fetch(`/api/messages/${conversationId}`);
+    const response = await fetch(`/api/messages/${conversationId}`, { cache: "no-store" });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? "Could not load conversation.");
     setThread(body.conversation);
     setViewerId(body.viewerId);
+    setError("");
   }, [conversationId]);
 
   useEffect(() => {
     void load().catch(reason => setError(reason instanceof Error ? reason.message : "Could not load conversation."));
+    const interval = window.setInterval(() => {
+      void load().catch(reason => setError(reason instanceof Error ? reason.message : "Could not refresh conversation."));
+    }, 5_000);
+    return () => window.clearInterval(interval);
   }, [load]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [thread?.messages.length]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,12 +70,13 @@ export function MessageThread({ conversationId }: { conversationId: string }) {
       <h1>{thread.product.name}</h1>
       <p>{isSeller ? `Buyer: ${thread.customer.name}` : `Seller: ${thread.seller.storeName}`}</p>
       <p><Link href={`/products/${thread.product.slug}`}>View product</Link></p>
-      <section aria-label="Conversation messages" style={{ display: "grid", gap: 10, maxWidth: 760 }}>
+      <section aria-label="Conversation messages" aria-live="polite" style={{ display: "grid", gap: 10, maxWidth: 760 }}>
         {thread.messages.map(message => <article className="product" key={message.id}>
           <b>{message.sender.id === viewerId ? "You" : message.sender.name}</b>
           <p style={{ whiteSpace: "pre-wrap" }}>{message.body}</p>
           <small>{new Date(message.createdAt).toLocaleString("en-IN")}</small>
         </article>)}
+        <div ref={messagesEndRef} />
       </section>
       <form onSubmit={send} style={{ display: "grid", gap: 12, maxWidth: 760, marginTop: 18 }}>
         <label>Reply
