@@ -1,24 +1,141 @@
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
+import { Apple, ArrowRight, BadgeCheck, Carrot, Leaf, MapPin, Milk, PackageCheck, ShieldCheck, Sprout, Wheat } from "lucide-react";
 import { db } from "@/lib/db";
 import { inr } from "@/lib/money";
-import { currentUser } from "@/lib/auth";
-import { SignOutButton } from "@/components/sign-out-button";
 import type { Prisma } from "@prisma/client";
 
-const groups = ["Vegetables", "Fruits", "Dairy", "Grains & Rice", "Pulses", "Farm essentials"];
+const categories = [
+  { name: "Vegetables", description: "Everyday greens and seasonal picks", icon: Carrot },
+  { name: "Fruits", description: "Fresh, naturally sweet harvests", icon: Apple },
+  { name: "Dairy", description: "Locally made and farm fresh", icon: Milk },
+  { name: "Grains & Rice", description: "Staples with a traceable source", icon: Wheat },
+  { name: "Pulses", description: "Wholesome pantry essentials", icon: Sprout },
+  { name: "Farm essentials", description: "Useful goods for growing well", icon: PackageCheck },
+];
+
 export const dynamic = "force-dynamic";
+
 export default async function Home() {
-  const user = await currentUser();
   let products: Prisma.ProductGetPayload<{ include: { seller: true } }>[] = [];
-  try { products = await db.product.findMany({ where: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" } }, include: { seller: true }, orderBy: { createdAt: "desc" }, take: 4 }); } catch { /* Database setup is documented; the public page remains useful before first migration. */ }
-  return <>
-    <div className="topbar"><div className="wrap">A fairer way to shop fresh &nbsp;·&nbsp; Supporting farms across India</div></div>
-    <header className="nav"><div className="wrap navrow"><Link className="brand-lockup" href="/"><span className="brand">KhetBazaar</span><small className="brand-tagline">Khet Se Bazaar Tak</small></Link><form action="/products" className="search"><input name="q" aria-label="Search products" placeholder="Search vegetables, fruits, dairy and more"/><button>Search</button></form><div className="links">{user ? <><Link href="/account">My account</Link><SignOutButton/></> : <><Link href="/login">Sign in</Link><Link href="/signup">Create account</Link></>}<Link href="/cart">Cart</Link></div></div><div className="categorybar"><div className="wrap categoryrow">{groups.map(g=><Link key={g} href={`/products?category=${encodeURIComponent(g)}`}>{g}</Link>)}<Link href="/signup?type=VENDOR">Farmer / seller portal</Link></div></div></header>
-    <main className="wrap"><section className="hero"><div><div className="eyebrow">Khet Se Bazaar Tak</div><h1>Good food starts with a fair connection.</h1><p>Discover fresh produce and dairy sourced from farmers and local producers, with clear origins and prices.</p><Link className="primary" href="/products">Explore products&nbsp; →</Link></div><div className="field-art"><Image src="/khetbazaar-farm.svg" alt="Illustration of a farm and fresh harvest" width={640} height={420} priority style={{width:"100%",height:"auto",objectFit:"contain"}}/></div></section>
-      <section className="section"><div className="sectionhead"><div><div className="eyebrow">Browse the marketplace</div><h2>Shop by category</h2><p>Everyday essentials, closer to where they grow.</p></div></div><div className="categories">{groups.map((g,i)=><Link className="category" key={g} href={`/products?category=${encodeURIComponent(g)}`}><span className="mark">{["01","02","03","04","05","06"][i]}</span><strong>{g}</strong><span>Explore selection →</span></Link>)}</div></section>
-      <section className="section"><div className="sectionhead"><div><div className="eyebrow">From our sellers</div><h2>Fresh picks</h2><p>Available products from approved KhetBazaar sellers.</p></div><Link href="/products">View all →</Link></div><div className="products">{products.length ? products.map(p=><Link className="product" href={`/products/${p.slug}`} key={p.id}><div className="productimg">{p.imageUrl ? <Image src={p.imageUrl} alt={p.name} width={300} height={150} unoptimized style={{width:"100%",height:"100%",objectFit:"cover"}}/> : <Image src="/fresh-harvest.svg" alt="Illustration of fresh farm produce" width={300} height={150} style={{width:"100%",height:"100%",objectFit:"cover"}}/>}</div><h3>{p.name}</h3><small>{p.seller.storeName} · {p.unit}</small><div className="productfoot"><b>{inr(p.pricePaise)}</b><span className="outline">View item →</span></div></Link>) : <div className="empty">Products from verified sellers will appear here once the catalog is set up. Browse categories or register as a seller to get started.</div>}</div></section>
-      <section className="benefit"><div><b>Closer to the source</b><p>Buy from farmers, dairy producers, and local agricultural businesses.</p></div><div><b>Clear product details</b><p>Find seller, unit, and freshness information before you place an order.</p></div><div><b>Built for fair trade</b><p>A digital marketplace designed to help local producers reach more customers.</p></div></section>
-    </main><footer className="footer"><div className="wrap footerrow"><div><Link className="brand-lockup" href="/"><span className="brand" style={{color:"white"}}>KhetBazaar</span><small className="brand-tagline">Khet Se Bazaar Tak</small></Link><p>From Farm to Family — Fair Prices, Fresh Products.</p></div><div><h4>Marketplace</h4><Link href="/products">Browse products</Link><br/><Link href="/sell">Become a seller</Link></div><div><h4>Help & information</h4><Link href="/about">About KhetBazaar</Link><br/><Link href="/privacy">Privacy policy</Link><br/><Link href="/terms">Terms of service</Link></div></div></footer>
-  </>;
+  try {
+    products = await db.product.findMany({
+      where: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" } },
+      include: { seller: true },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+    });
+  } catch {
+    // Keep the storefront useful before the product catalog is configured.
+  }
+
+  return <main className="home-page">
+    <section className="home-hero">
+      <div className="wrap hero-grid">
+        <div className="hero-copy">
+          <div className="hero-kicker"><span className="eyebrow-dot" /> Khet Se Bazaar Tak</div>
+          <h1>Fresh from the farm.<br /><span>Fair for everyone.</span></h1>
+          <p>Shop thoughtfully sourced produce and everyday essentials, directly from the people who grow them.</p>
+          <div className="hero-actions">
+            <Link className="button button-primary" href="/products">Explore the marketplace <ArrowRight size={17} aria-hidden="true" /></Link>
+            <Link className="button button-secondary" href="/sell">Sell on KhetBazaar</Link>
+          </div>
+          <div className="hero-assurance">
+            <span><ShieldCheck size={17} aria-hidden="true" /> Reviewed local sellers</span>
+            <span><MapPin size={17} aria-hidden="true" /> Clear product origins</span>
+          </div>
+        </div>
+        <div className="hero-visual">
+          <div className="hero-art-frame">
+            <Image src="/khetbazaar-farm.svg" alt="Illustration of a farm and fresh harvest" width={640} height={420} priority />
+          </div>
+          <div className="hero-floating-card">
+            <span className="floating-icon"><BadgeCheck size={21} aria-hidden="true" /></span>
+            <span><strong>Grown with care</strong><small>From verified local sellers</small></span>
+          </div>
+          <div className="hero-caption"><Leaf size={15} aria-hidden="true" /> A better connection to your food</div>
+        </div>
+      </div>
+    </section>
+
+    <div className="trust-strip">
+      <div className="wrap trust-strip-inner">
+        <span><BadgeCheck size={18} aria-hidden="true" /> Sellers reviewed before listing</span>
+        <span><MapPin size={18} aria-hidden="true" /> Know where your food comes from</span>
+        <span><ShieldCheck size={18} aria-hidden="true" /> Secure checkout and support</span>
+      </div>
+    </div>
+
+    <section className="wrap home-section" aria-labelledby="categories-heading">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Browse the marketplace</p>
+          <h2 id="categories-heading">Shop by category</h2>
+          <p className="section-description">Good things from nearby farms, selected for your everyday table.</p>
+        </div>
+        <Link className="text-link" href="/products">View all products <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
+      <div className="category-grid">
+        {categories.map(({ name, description, icon: Icon }, index) => <Link className="category-card" key={name} href={`/products?category=${encodeURIComponent(name)}`}>
+          <span className="category-card-top"><span className="category-icon"><Icon size={23} strokeWidth={1.8} aria-hidden="true" /></span><span className="category-number">{String(index + 1).padStart(2, "0")}</span></span>
+          <strong>{name}</strong>
+          <small>{description}</small>
+          <span className="category-card-link">Explore <ArrowRight size={15} aria-hidden="true" /></span>
+        </Link>)}
+      </div>
+    </section>
+
+    <section className="featured-section" aria-labelledby="featured-heading">
+      <div className="wrap home-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">From our sellers</p>
+            <h2 id="featured-heading">Fresh picks</h2>
+            <p className="section-description">A thoughtful selection from approved KhetBazaar sellers.</p>
+          </div>
+          <Link className="text-link" href="/products">Browse marketplace <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+        <div className="products">
+          {products.length ? products.map(product => <Link className="product" href={`/products/${product.slug}`} key={product.id}>
+            <div className="productimg">{product.imageUrl
+              ? <Image src={product.imageUrl} alt={product.name} width={300} height={180} unoptimized />
+              : <Image src="/fresh-harvest.svg" alt="Fresh farm produce" width={300} height={180} />}</div>
+            <div className="product-card-content">
+              <h3>{product.name}</h3>
+              <small>{product.seller.storeName} · {product.unit}</small>
+              <div className="productfoot"><b>{inr(product.pricePaise)}</b><span>View item <ArrowRight size={14} aria-hidden="true" /></span></div>
+            </div>
+          </Link>) : <div className="empty featured-empty">
+            <span className="empty-icon"><Sprout size={24} aria-hidden="true" /></span>
+            <div><strong>The marketplace is ready to grow.</strong><p>Products from verified sellers will appear here as the catalog is set up.</p></div>
+            <Link className="text-link" href="/sell">Become a seller <ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>}
+        </div>
+      </div>
+    </section>
+
+    <section className="wrap home-section">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Why KhetBazaar</p>
+          <h2>A marketplace built on trust</h2>
+        </div>
+      </div>
+      <div className="benefit-grid">
+        <article className="benefit-card"><span className="benefit-icon"><Leaf size={21} aria-hidden="true" /></span><h3>Closer to the source</h3><p>Discover farmers, dairy producers, and local businesses behind your everyday essentials.</p></article>
+        <article className="benefit-card"><span className="benefit-icon"><BadgeCheck size={21} aria-hidden="true" /></span><h3>Reviewed sellers</h3><p>Seller identities are checked before their products can be listed for customers.</p></article>
+        <article className="benefit-card"><span className="benefit-icon"><ShieldCheck size={21} aria-hidden="true" /></span><h3>Clear and considered</h3><p>See product details, seller information, and pricing before you decide.</p></article>
+      </div>
+    </section>
+
+    <section className="wrap seller-callout">
+      <div className="seller-callout-copy">
+        <p className="eyebrow">For farmers and producers</p>
+        <h2>Your harvest deserves a wider market.</h2>
+        <p>Create a seller account, build your profile when you are ready, and connect with customers looking for fresh local products.</p>
+        <Link className="button button-light" href="/signup?type=VENDOR">Start selling <ArrowRight size={17} aria-hidden="true" /></Link>
+      </div>
+      <div className="seller-callout-art" aria-hidden="true"><Wheat size={100} strokeWidth={1.1} /></div>
+    </section>
+  </main>;
 }

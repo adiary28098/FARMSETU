@@ -29,7 +29,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ slug
 
   return <main className="wrap status" style={{ textAlign: "left" }}>
     <Link href="/products">← All products</Link>
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(240px,1fr) 1fr", gap: 40, marginTop: 30 }}>
+    <div className="product-detail-layout">
       <div className="productimg" style={{ height: 350 }}>
         {product.imageUrl
           ? <Image src={product.imageUrl} alt={product.name} width={700} height={500} unoptimized style={{ width: "100%", height: "100%", objectFit: "cover" }} />

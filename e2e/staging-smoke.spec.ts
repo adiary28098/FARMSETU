@@ -32,7 +32,7 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Khet Se Bazaar Tak").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /KhetBazaar/ }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: /good food starts with a fair connection/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /fresh from the farm\. fair for everyone\./i })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

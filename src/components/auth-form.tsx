@@ -59,7 +59,7 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
       setBusy(false);
     }
   }
-  return <form onSubmit={submit} style={{display:"grid",gap:14,maxWidth:430,margin:"24px auto",textAlign:"left"}}>
+  return <form onSubmit={submit} className="auth-form">
     {mode === "signup" && <label>Full name<input required name="name" autoComplete="name" minLength={2} maxLength={100} className="forminput"/></label>}
     <label>{mode === "signup" ? "Account type" : "Sign in to"}<select name="accountType" value={accountType} onChange={event => { if (selectAccountType(event.target.value)) setAccountType(event.target.value); }} className="forminput"><option value="CUSTOMER">Customer</option>{mode === "login" ? <><option value="VENDOR">Seller / farmer</option><option value="DELIVERY_PARTNER">Delivery partner</option><option value="ADMIN">Admin / Super Admin</option></> : <option value="VENDOR">Farmer / seller</option>}</select></label>
     {mode === "signup" && accountType === "VENDOR" && <>
@@ -81,7 +81,7 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
     <label>Password<input required name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 10 : 1} maxLength={128} className="forminput"/></label>
     <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? accountType === "VENDOR" ? "Create farmer / seller account" : "Create account" : "Sign in"}</button>
     {error && <p role="alert" style={{color:"#a12929"}}>{error}</p>}{notice && <p role="status">{notice}</p>}
-    <p>{mode === "signup" ? <>Already registered? <Link href="/login">Sign in</Link></> : <>New to KhetBazaar? <Link href="/signup">Create an account</Link> Â· <Link href="/reset-password">Forgot password?</Link></>}</p>
+    <p>{mode === "signup" ? <>Already registered? <Link href="/login">Sign in</Link></> : <>New to KhetBazaar? <Link href="/signup">Create an account</Link> · <Link href="/reset-password">Forgot password?</Link></>}</p>
   </form>;
 }
 
