@@ -37,6 +37,15 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
+  await page.goto("/reset-password");
+  await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await page.goto("/account/password");
+  await expect(page).toHaveURL(/\/login$/);
+  const mismatchResponse = await page.request.patch("/api/auth/password", {
+    data: { password: "A-test-password-that-is-long-enough", confirmPassword: "A-different-test-password" },
+  });
+  expect(mismatchResponse.status()).toBe(400);
   await page.goto("/signup?type=VENDOR");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   const storeName = page.getByLabel(/Farm or store name/);
@@ -92,6 +101,8 @@ test("local demo customer can sign in and view account/address data", async ({ p
   test.skip(externalTarget || !localDemoFlows, "Set KhetBazaar_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
   const customer = await signInAs(page, "CUSTOMER");
   await expect(page.getByRole("heading", { name: "Account settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Password and security" })).toBeVisible();
+  await expect(page.getByLabel("Confirm new password")).toBeVisible();
   await expect(page.getByText(customer.email)).toBeVisible();
   await page.getByRole("link", { name: "Saved addresses" }).click();
   await expect(page.getByRole("heading", { name: "Saved addresses" })).toBeVisible();

@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { MonthlyChart, type MonthlyPoint } from "@/components/monthly-chart";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SellerProfileForm, type SellerProfile } from "@/components/seller-profile-form";
+import { PasswordUpdate } from "@/components/account-forms";
 
 type Profile = { name: string; email: string; phone: string | null; role: string; roles: string[]; seller: SellerProfile | null };
 
@@ -79,6 +80,11 @@ export default function Account() {
         <label>Indian phone (optional)<input className="forminput" name="phone" type="tel" pattern="(\+91)?[6-9][0-9]{9}" defaultValue={profile.phone ?? ""} /></label>
         <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
+      <section className="section">
+        <h2>Password and security</h2>
+        <p>Change your password here. If you cannot sign in, request a reset link from the sign-in page.</p>
+        <PasswordUpdate />
+      </section>
       {profile.seller && <SellerProfileForm initialSeller={profile.seller} />}
       <p style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
         <Link href="/messages">Messages</Link>
