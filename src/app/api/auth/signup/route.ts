@@ -4,12 +4,6 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
-import { createSellerSlug, sellerWebsiteSchema } from "@/lib/seller-profile";
-
-const optionalText = (max: number) => z.preprocess(
-  value => typeof value === "string" && value.trim() === "" ? undefined : value,
-  z.string().trim().max(max).optional(),
-);
 
 const optionalPhone = z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -22,52 +16,7 @@ const signupSchema = z.object({
   phone: optionalPhone,
   password: z.string().min(10).max(128),
   accountType: z.enum(["CUSTOMER", "VENDOR"]).default("CUSTOMER"),
-  storeName: optionalText(100),
-  slug: z.preprocess(
-    value => typeof value === "string" && value.trim() === "" ? undefined : value,
-    z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100).optional(),
-  ),
-  description: optionalText(2000),
-  website: z.preprocess(
-    value => typeof value === "string" && value.trim() === "" ? undefined : value,
-    sellerWebsiteSchema.optional(),
-  ),
-  locationName: optionalText(120),
-  locationState: optionalText(80),
-  locationLat: z.number().min(-90).max(90).optional(),
-  locationLng: z.number().min(-180).max(180).optional(),
-}).refine(value => (value.locationLat === undefined) === (value.locationLng === undefined), {
-  message: "Share both location coordinates or neither.",
 });
-
-type SellerDetails = {
-  storeName: string;
-  slug: string;
-  description: string;
-  website?: string;
-  locationName?: string;
-  locationState?: string;
-  locationLat?: number;
-  locationLng?: number;
-};
-
-function makeSellerDetails(
-  input: Partial<SellerDetails>,
-  userId: string,
-  userName: string,
-): SellerDetails {
-  const storeName = input.storeName || `${userName.trim()} Farm`;
-  return {
-    storeName,
-    slug: input.slug || createSellerSlug(storeName, userId),
-    description: input.description ?? "",
-    website: input.website,
-    locationName: input.locationName,
-    locationState: input.locationState,
-    locationLat: input.locationLat,
-    locationLng: input.locationLng,
-  };
-}
 
 function authCallbackUrl(request: Request) {
   const vercelHost = process.env.VERCEL_ENV === "production"
@@ -82,49 +31,19 @@ function authCallbackUrl(request: Request) {
 async function saveSignup(
   authId: string,
   input: { email: string; name: string; phone: string | null },
-  seller?: SellerDetails,
 ) {
   return db.$transaction(async tx => {
-    const user = await tx.user.upsert({
+    return tx.user.upsert({
       where: { authId },
       create: { authId, ...input },
       update: { name: input.name, phone: input.phone },
     });
-    if (!seller) return user;
-
-    const existingSeller = await tx.seller.findUnique({ where: { userId: user.id }, select: { id: true } });
-    if (!existingSeller) {
-      const profile = await tx.seller.create({ data: { ...seller, userId: user.id, status: "PENDING" } });
-      await tx.auditLog.create({ data: { actorId: user.id, action: "SELLER_APPLICATION_SUBMITTED", entity: "Seller", entityId: profile.id } });
-    }
-    await tx.userRoleGrant.upsert({
-      where: { userId_role: { userId: user.id, role: "VENDOR" } },
-      create: { userId: user.id, role: "VENDOR" },
-      update: {},
-    });
-    return user;
   });
 }
 
 export async function POST(request: Request) {
   const parsed = signupSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Check your name, email, optional Indian mobile number, and password (10 characters minimum).", details: parsed.error.flatten() }, { status: 400 });
-  let sellerDetails: SellerDetails | undefined;
-  if (parsed.data.accountType === "VENDOR") {
-    sellerDetails = {
-      storeName: parsed.data.storeName || `${parsed.data.name.trim()} Farm`,
-      slug: parsed.data.slug ?? "",
-      description: parsed.data.description ?? "",
-      website: parsed.data.website,
-      locationName: parsed.data.locationName,
-      locationState: parsed.data.locationState,
-      locationLat: parsed.data.locationLat === undefined ? undefined : Math.round(parsed.data.locationLat * 1000) / 1000,
-      locationLng: parsed.data.locationLng === undefined ? undefined : Math.round(parsed.data.locationLng * 1000) / 1000,
-    };
-    if (parsed.data.slug && await db.seller.findUnique({ where: { slug: parsed.data.slug }, select: { id: true } })) {
-      return NextResponse.json({ error: "That farm or store web address is already in use." }, { status: 409 });
-    }
-  }
   if (isLocalDemoMode()) {
     if (!isLoopbackHost(request.headers.get("host"))) return NextResponse.json({ error: "Local demo sign-up is available only from this computer" }, { status: 403 });
     try {
@@ -133,22 +52,16 @@ export async function POST(request: Request) {
         const phone = parsed.data.phone
           ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
           : null;
-        const created = await tx.user.create({ data: { email, name: parsed.data.name, phone, role: "CUSTOMER" } });
-        if (sellerDetails) {
-          const seller = await tx.seller.create({ data: { ...makeSellerDetails(sellerDetails, created.id, parsed.data.name), userId: created.id, status: "PENDING" } });
-          await tx.userRoleGrant.create({ data: { userId: created.id, role: "VENDOR" } });
-          await tx.auditLog.create({ data: { actorId: created.id, action: "SELLER_APPLICATION_SUBMITTED", entity: "Seller", entityId: seller.id } });
-        }
-        return created;
+        return tx.user.create({ data: { email, name: parsed.data.name, phone, role: "CUSTOMER" } });
       });
       setLocalDemoPassword(user.id, email, parsed.data.password);
-      const message = sellerDetails
-        ? "Farmer/seller account created. Sign in to complete your profile and upload a verification proof before approval."
+      const message = parsed.data.accountType === "VENDOR"
+        ? "Local demo account created. Sign in, then submit your seller application to add farm details."
         : "Local demo account created. Email confirmation is disabled in local demo mode; sign in with the password you chose.";
       return NextResponse.json({ message, demo: true }, { status: 201 });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return NextResponse.json({ error: "The email, phone, or store address may already be registered." }, { status: 409 });
+        return NextResponse.json({ error: "The email or phone number may already be registered." }, { status: 409 });
       }
       throw error;
     }
@@ -161,7 +74,7 @@ export async function POST(request: Request) {
       (!error && data.user?.identities?.length === 0);
     let authUser = error ? null : data.user;
     let recoveredExistingAccount = false;
-    if (duplicateAccount && sellerDetails) {
+    if (duplicateAccount && parsed.data.accountType === "VENDOR") {
       const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -202,19 +115,19 @@ export async function POST(request: Request) {
     const phone = parsed.data.phone
       ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
       : null;
-    await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone }, sellerDetails ? makeSellerDetails(sellerDetails, authUser.id, parsed.data.name) : undefined);
+    await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone });
     if (recoveredExistingAccount) {
-      return NextResponse.json({ message: "Your seller account is ready.", redirect: "/vendor" }, { status: 200 });
+      return NextResponse.json({ message: "Your account is ready. Submit your seller application to add farm details.", redirect: "/sell" }, { status: 200 });
     }
-    const message = sellerDetails
-      ? "Farmer/seller account created. Verify your email, then sign in to complete your profile and upload a verification proof before approval."
+    const message = parsed.data.accountType === "VENDOR"
+      ? "Account created. Verify your email, then sign in and submit your seller application to add farm details."
       : "Account created. Verify your email before signing in.";
     return NextResponse.json({ message }, { status: 201 });
   } catch (error) {
     const configured = error instanceof Error && error.message === "AUTH_NOT_CONFIGURED";
     if (configured) return NextResponse.json({ error: "Authentication is not configured" }, { status: 503 });
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "The email, phone, or store address may already be registered." }, { status: 409 });
+      return NextResponse.json({ error: "The email or phone number may already be registered." }, { status: 409 });
     }
     console.error("Sign-up failed", error);
     return NextResponse.json({ error: "Could not create account right now. Please try again later." }, { status: 500 });

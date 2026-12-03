@@ -58,7 +58,7 @@ describe("seller signup recovery", () => {
     mocks.transaction.mockImplementation((callback: (client: typeof tx) => unknown) => callback(tx));
   });
 
-  it("completes seller setup after a duplicate signup when the password verifies an existing account", async () => {
+  it("lets a verified existing seller applicant continue to the later application step", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: null },
       error: { code: "user_already_exists", status: 422 },
@@ -72,13 +72,14 @@ describe("seller signup recovery", () => {
     const result = await response.json();
 
     expect(response.status).toBe(200);
-    expect(result.redirect).toBe("/vendor");
+    expect(result.redirect).toBe("/sell");
     expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({
       email: "farmer@example.test",
       password: "FarmPassword123",
     });
-    expect(tx.seller.create).toHaveBeenCalled();
-    expect(tx.userRoleGrant.upsert).toHaveBeenCalled();
+    expect(tx.user.upsert).toHaveBeenCalled();
+    expect(tx.seller.create).not.toHaveBeenCalled();
+    expect(tx.userRoleGrant.upsert).not.toHaveBeenCalled();
   });
 
   it("does not provision an account when the existing account cannot be verified", async () => {
@@ -124,5 +125,30 @@ describe("seller signup recovery", () => {
       options: { emailRedirectTo: "https://farmsetu-kappa.vercel.app/auth/callback" },
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("creates only the basic customer row for a new seller signup", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: { id: "auth-user" } },
+      error: null,
+    });
+
+    const response = await POST(requestSignup());
+    const result = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(result.message).toContain("submit your seller application");
+    expect(tx.user.upsert).toHaveBeenCalledWith({
+      where: { authId: "auth-user" },
+      create: {
+        authId: "auth-user",
+        email: "farmer@example.test",
+        name: "Test Farmer",
+        phone: null,
+      },
+      update: { name: "Test Farmer", phone: null },
+    });
+    expect(tx.seller.create).not.toHaveBeenCalled();
+    expect(tx.userRoleGrant.upsert).not.toHaveBeenCalled();
   });
 });

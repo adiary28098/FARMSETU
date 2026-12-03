@@ -9,13 +9,16 @@ Protected routes require a verified Supabase session and the documented applicat
 | Profile/address/privacy | `/api/account/profile`, `/account/deletion-request`, `/api/addresses` | Signed-in account owner |
 | Cart/checkout/orders | `/api/cart`, `/api/cart/items/:id`, `/api/checkout`, `/api/orders`, `/api/orders/:id` | Customer |
 | Payments | `/api/payments/verify`, `/api/payments/webhook` | Customer callback/provider webhook |
-| Vendor | `/api/vendor/onboarding`, `/profile`, `/verification-document`, `/dashboard`, `/products`, `/orders/:id`, `/deliveries/:id/pickup-code`, `/settlements` | Seller account owner |
+| Seller application | `POST /api/vendor/onboarding` | Verified customer applying to sell |
+| Vendor | `/api/vendor/profile`, `/location`, `/verification-document`, `/dashboard`, `/products`, `/orders/:id`, `/deliveries/:id/pickup-code`, `/settlements` | Seller account owner |
 | Messaging | `/api/messages`, `/api/messages/:id` | Conversation participants (buyer and seller) |
 | Delivery partner | `/api/delivery/onboarding`, `/dashboard`, `/assignments/:id` | Delivery partner |
 | Scheduled operations | `GET /api/cron/expire-checkouts` | Bearer `CRON_SECRET` |
 | Admin | `/api/admin/dashboard`, `/vendors`, `/products`, `/deliveries`, `/delivery-partners`, `/coupons`, `/settings`, `/refunds`, `/settlements`, `/account-deletions` and associated detail actions | Role-specific admin |
 
 Checkout accepts an idempotency key and server-computes all monetary totals. It creates one customer order and vendor suborders, then returns the Razorpay order details needed by the client. The client must call payment verification after the provider callback; the signed webhook is the trusted asynchronous confirmation path. Register `/api/payments/webhook` with Razorpay. Refund and settlement mutations require finance roles. See the route handlers for the precise request and response schema; endpoint access is checked on the server.
+
+`POST /api/auth/signup` creates a basic account for either customer or farmer/seller selection. After confirming email and signing in, a seller applicant submits farm/store details through `POST /api/vendor/onboarding`; profile and location details can be edited later.
 
 Checkout reserves inventory for 20 minutes. The cron endpoint restores stock atomically for expired unpaid orders; if the provider captures a payment after expiry, KhetBazaar records the payment and submits a full refund rather than fulfilling the cancelled order. Monitor provider refund status and reconcile failures.
 
