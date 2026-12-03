@@ -42,11 +42,18 @@ describe("seller signup recovery", () => {
     auth: {
       signUp: vi.fn(),
       signInWithPassword: vi.fn(),
+      resend: vi.fn(),
     },
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.test");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("VERCEL_URL", "");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     mocks.supabaseServerClient.mockResolvedValue(supabase);
     mocks.transaction.mockImplementation((callback: (client: typeof tx) => unknown) => callback(tx));
   });
@@ -89,6 +96,33 @@ describe("seller signup recovery", () => {
 
     expect(response.status).toBe(409);
     expect(result.error).toContain("confirm your email");
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("resends confirmation and waits before provisioning an unconfirmed existing account", async () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "farmsetu-kappa.vercel.app");
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "user_already_exists", status: 422 },
+    });
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { code: "email_not_confirmed", status: 400 },
+    });
+    supabase.auth.resend.mockResolvedValue({ error: null });
+
+    const response = await POST(requestSignup());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.message).toContain("confirmation email was sent");
+    expect(supabase.auth.resend).toHaveBeenCalledWith({
+      type: "signup",
+      email: "farmer@example.test",
+      options: { emailRedirectTo: "https://farmsetu-kappa.vercel.app/auth/callback" },
+    });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });

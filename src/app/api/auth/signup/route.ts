@@ -69,6 +69,16 @@ function makeSellerDetails(
   };
 }
 
+function authCallbackUrl(request: Request) {
+  const vercelHost = process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL
+    : process.env.VERCEL === "1" ? process.env.VERCEL_URL : undefined;
+  const appUrl = vercelHost
+    ? `https://${vercelHost}`
+    : process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  return new URL("/auth/callback", appUrl).toString();
+}
+
 async function saveSignup(
   authId: string,
   input: { email: string; name: string; phone: string | null },
@@ -145,8 +155,8 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await supabaseServerClient();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-    const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo: `${appUrl}/auth/callback`, data: { name: parsed.data.name } } });
+    const emailRedirectTo = authCallbackUrl(request);
+    const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo, data: { name: parsed.data.name } } });
     const duplicateAccount = error?.code === "user_already_exists" ||
       (!error && data.user?.identities?.length === 0);
     let authUser = error ? null : data.user;
@@ -156,6 +166,22 @@ export async function POST(request: Request) {
         email: parsed.data.email,
         password: parsed.data.password,
       });
+      if (signInError?.code === "email_not_confirmed") {
+        const { error: resendError } = await supabase.auth.resend({
+          type: "signup",
+          email: parsed.data.email,
+          options: { emailRedirectTo },
+        });
+        if (resendError) {
+          console.error("Supabase signup confirmation resend failed", { code: resendError.code, status: resendError.status });
+          return NextResponse.json({
+            error: "Your account still needs email verification. Use the confirmation email already sent, or try again later.",
+          }, { status: 503 });
+        }
+        return NextResponse.json({
+          message: "A new confirmation email was sent. Confirm your email, then return here and retry seller signup.",
+        }, { status: 200 });
+      }
       if (signInError || !signedIn.user?.email_confirmed_at) {
         return NextResponse.json({
           error: "This email may already have an account. If you started signup earlier, confirm your email and sign in, then apply to sell from For farmers. Otherwise, try signing in or resetting your password.",
