@@ -19,7 +19,7 @@ Set these in a private local `.env.local` for local staging verification and as 
 |---|---|
 | `DATABASE_URL` | Required Prisma runtime connection. For Vercel/Supabase use the TLS transaction pooler (port 6543) with `pgbouncer=true` and a low connection limit. |
 | `DIRECT_URL` | Required Prisma migration connection. Use the Supabase TLS session pooler (port 5432) or direct connection; never use transaction mode for migrations. |
-| `NEXT_PUBLIC_APP_URL` | Required canonical staging origin; e.g. `https://<staging-domain>`. |
+| `NEXT_PUBLIC_APP_URL` | Required canonical public origin for the environment; e.g. `https://<staging-domain>`. Never set this to localhost in Vercel. |
 | `SUPABASE_URL` | Required Supabase project URL; server-side Auth client and admin tooling. |
 | `SUPABASE_PUBLISHABLE_KEY` | Required Supabase publishable key for Auth; low privilege, but currently read server-side and should not be prefixed `NEXT_PUBLIC_`. |
 | `SUPABASE_SECRET_KEY` | Server-only Supabase secret key; needed for account deletion and one-time Super Admin provisioning. Never expose to client bundles. |
@@ -52,7 +52,7 @@ Use the current Supabase `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABA
 4. Set the Build Command to `npm run db:deploy && npm run build`. Keep the npm install command and checked-in lockfile. Prisma `migrate deploy` uses `DIRECT_URL`; the application runtime uses the transaction-pooled `DATABASE_URL`. Back up the staging database before the first deployment.
 5. Deploy and check `https://<staging-domain>/api/health` (200 means PostgreSQL responded; 503 means unavailable). Configure an uptime monitor and inspect Vercel build/runtime logs.
 6. Configure a Razorpay TEST webhook at `https://<staging-domain>/api/payments/webhook` for `payment.captured`, `payment.failed`, `refund.processed`, and `refund.failed`; save its distinct webhook secret as `RAZORPAY_WEBHOOK_SECRET`.
-7. In Supabase Auth URL Configuration, set Site URL to the staging origin and allow `https://<staging-domain>/auth/callback` and `https://<staging-domain>/auth/callback?next=/account/password`. Enable email verification and configure a working SMTP provider/template.
+7. In Supabase Auth URL Configuration, set Site URL to the staging origin and allow `https://<staging-domain>/auth/callback` and `https://<staging-domain>/auth/callback?next=/account/password`. Enable email verification and configure a working SMTP provider/template. Repeat this for every deployed environment using its public origin; production must not use `localhost`. Signup uses Vercel's production/deployment URL for confirmation callbacks, while password reset uses `NEXT_PUBLIC_APP_URL`.
 8. Create and verify a staging user, then run `npm run admin:provision` from a trusted shell with the staging `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `FARMSETU_BOOTSTRAP_AUTH_ID`. Remove the one-time variables immediately. The Super Admin can grant other staff roles in the dashboard.
 9. Inventory reservations last 20 minutes and the checked-in Vercel cron runs every 10 minutes. Current Vercel Hobby permits only daily cron; use Pro/Enterprise for this schedule or remove the Vercel cron entry and configure an external scheduler every 10 minutes. Call `/api/cron/expire-checkouts` with `Authorization: Bearer <CRON_SECRET>`.
 
