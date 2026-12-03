@@ -69,12 +69,30 @@ function makeSellerDetails(
   };
 }
 
-async function createSellerProfile(userId: string, seller: SellerDetails) {
+async function saveSignup(
+  authId: string,
+  input: { email: string; name: string; phone: string | null },
+  seller?: SellerDetails,
+) {
   return db.$transaction(async tx => {
-    const profile = await tx.seller.create({ data: { ...seller, userId, status: "PENDING" } });
-    await tx.userRoleGrant.create({ data: { userId, role: "VENDOR" } });
-    await tx.auditLog.create({ data: { actorId: userId, action: "SELLER_APPLICATION_SUBMITTED", entity: "Seller", entityId: profile.id } });
-    return profile;
+    const user = await tx.user.upsert({
+      where: { authId },
+      create: { authId, ...input },
+      update: { name: input.name, phone: input.phone },
+    });
+    if (!seller) return user;
+
+    const existingSeller = await tx.seller.findUnique({ where: { userId: user.id }, select: { id: true } });
+    if (!existingSeller) {
+      const profile = await tx.seller.create({ data: { ...seller, userId: user.id, status: "PENDING" } });
+      await tx.auditLog.create({ data: { actorId: user.id, action: "SELLER_APPLICATION_SUBMITTED", entity: "Seller", entityId: profile.id } });
+    }
+    await tx.userRoleGrant.upsert({
+      where: { userId_role: { userId: user.id, role: "VENDOR" } },
+      create: { userId: user.id, role: "VENDOR" },
+      update: {},
+    });
+    return user;
   });
 }
 
@@ -129,12 +147,39 @@ export async function POST(request: Request) {
     const supabase = await supabaseServerClient();
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo: `${appUrl}/auth/callback`, data: { name: parsed.data.name } } });
-    if (error || !data.user) return NextResponse.json({ error: "Could not create account. Check your details or try signing in." }, { status: 400 });
+    const duplicateAccount = error?.code === "user_already_exists" ||
+      (!error && data.user?.identities?.length === 0);
+    let authUser = error ? null : data.user;
+    let recoveredExistingAccount = false;
+    if (duplicateAccount && sellerDetails) {
+      const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+      if (signInError || !signedIn.user?.email_confirmed_at) {
+        return NextResponse.json({
+          error: "This email may already have an account. If you started signup earlier, confirm your email and sign in, then apply to sell from For farmers. Otherwise, try signing in or resetting your password.",
+        }, { status: 409 });
+      }
+      authUser = signedIn.user;
+      recoveredExistingAccount = true;
+    } else if (duplicateAccount) {
+      return NextResponse.json({ error: "An account may already use this email. Try signing in or resetting your password." }, { status: 409 });
+    } else if (error) {
+      console.error("Supabase sign-up rejected", { code: error.code, status: error.status });
+      return NextResponse.json({ error: "Could not create account. Check your details or try signing in." }, { status: 400 });
+    }
+    if (!authUser) {
+      console.error("Supabase sign-up returned no user");
+      return NextResponse.json({ error: "Authentication could not complete sign-up. Please try again later." }, { status: 503 });
+    }
     const phone = parsed.data.phone
       ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
       : null;
-    const user = await db.user.upsert({ where: { authId: data.user.id }, create: { authId: data.user.id, email: parsed.data.email, name: parsed.data.name, phone }, update: { name: parsed.data.name, phone } });
-    if (sellerDetails) await createSellerProfile(user.id, makeSellerDetails(sellerDetails, user.id, parsed.data.name));
+    await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone }, sellerDetails ? makeSellerDetails(sellerDetails, authUser.id, parsed.data.name) : undefined);
+    if (recoveredExistingAccount) {
+      return NextResponse.json({ message: "Your seller account is ready.", redirect: "/vendor" }, { status: 200 });
+    }
     const message = sellerDetails
       ? "Farmer/seller account created. Verify your email, then sign in to complete your profile and upload a verification proof before approval."
       : "Account created. Verify your email before signing in.";

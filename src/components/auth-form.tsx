@@ -51,6 +51,7 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
       });
       const result = await response.json();
       if (!response.ok) { setError(result.error ?? "Request failed"); return; }
+      if (mode === "signup" && result.redirect) { router.push(result.redirect); router.refresh(); return; }
       if (mode === "signup") { setNotice(result.message); formElement.reset(); return; }
       router.push(result.redirect ?? "/account"); router.refresh();
     } catch {
