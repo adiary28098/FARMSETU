@@ -7,12 +7,12 @@ KhetBazaar (Khet Se Bazaar Tak) is a multi-vendor Indian agricultural marketplac
 - Public storefront, searchable product catalog/details, seller product submission, and administrator product moderation.
 - Product photo uploads for sellers and administrators to a public Supabase Storage bucket, plus seller-proof uploads to a private bucket, with server-side file-signature checks and private proofs deleted after review.
 - Admin product creation for approved sellers, with immediate publication and audit logging.
-- Customer and farmer/seller sign-up use the same basic account fields; verified users apply to sell later and can edit seller details from their dashboard.
+- Customer and farmer/seller sign-up use the same basic account fields without email confirmation; seller applicants are reviewed by an admin before listing products.
 - Buyer-to-seller conversations tied to a product, with participant-only inbox/reply access and automatic refresh while open.
 - Verified product reviews restricted to customers with paid, delivered orders; only one review per customer/product.
 - Opt-in approximate farm locations and nearby-product search; customer location is used only for the request and is not stored.
 - Monthly seller sales and customer purchase charts based on the financial ledger and paid orders.
-- Customer and farmer/seller sign-up with optional phone, Supabase login and email verification, password reset, editable seller profiles and farm locations, saved addresses, account deletion request/review, and sign-out.
+- Customer and farmer/seller sign-up with optional phone, Supabase login without email verification, password reset, editable seller profiles and farm locations, saved addresses, account deletion request/review, and sign-out.
 - Persistent authenticated carts and transactional checkout that groups a purchase into seller orders, checks/decrements stock, applies coupons/configured fees, and creates a Razorpay order.
 - Razorpay payment signature verification, signed/deduplicated webhooks, payment failure/capture handling, and ledger posting.
 - Seller onboarding/review, product and order operations, pickup codes, finance dashboards, settlement request/review/manual transfer recording.

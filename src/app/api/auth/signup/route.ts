@@ -4,7 +4,6 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
-import { authRedirectUrl } from "@/lib/auth-redirect";
 
 const optionalPhone = z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -32,17 +31,12 @@ async function saveSignup(
   });
 }
 
-function signupAuthError(code: string | undefined, callbackUrl: string) {
+function signupAuthError(code: string | undefined) {
   switch (code) {
     case "over_email_send_rate_limit":
       return {
-        status: 429,
-        message: "Supabase's built-in email sender has reached its limit of 2 emails per hour for this project. Wait for the limit to reset or configure custom SMTP in Supabase, then try again.",
-      };
-    case "redirect_to_not_allowed":
-      return {
         status: 503,
-        message: `Supabase rejected the confirmation URL. Add ${callbackUrl} to Supabase Auth's Redirect URLs, then try again.`,
+        message: "Supabase is still trying to send a confirmation email. Disable Confirm email under Authentication > Providers > Email, then retry signup.",
       };
     case "email_address_invalid":
       return { status: 400, message: "Supabase could not use that email address. Check it and try again." };
@@ -83,49 +77,36 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await supabaseServerClient();
-    const emailRedirectTo = authRedirectUrl(request, "/auth/callback");
-    const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo, data: { name: parsed.data.name } } });
+    const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { data: { name: parsed.data.name } } });
     const duplicateAccount = error?.code === "user_already_exists" ||
       error?.code === "email_exists" ||
       (!error && data.user?.identities?.length === 0);
     let authUser = error ? null : data.user;
     let recoveredExistingAccount = false;
     if (duplicateAccount) {
+      if (parsed.data.accountType !== "VENDOR") {
+        return NextResponse.json({ error: "An account already uses this email. Sign in or reset your password instead." }, { status: 409 });
+      }
       const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
       });
       if (signInError?.code === "email_not_confirmed") {
-        const { error: resendError } = await supabase.auth.resend({
-          type: "signup",
-          email: parsed.data.email,
-          options: { emailRedirectTo },
-        });
-        if (resendError) {
-          console.error("Supabase signup confirmation resend failed", { code: resendError.code, status: resendError.status });
-          const failure = signupAuthError(resendError.code, emailRedirectTo);
-          return NextResponse.json({ error: failure.message }, { status: failure.status });
-        }
-        return NextResponse.json({
-          message: parsed.data.accountType === "VENDOR"
-            ? "A new confirmation email was sent. Confirm your email, then return here and retry seller signup."
-            : "A new confirmation email was sent. Confirm your email, then sign in.",
-        }, { status: 200 });
+        return NextResponse.json({ error: "Email confirmation is still enabled in Supabase. Disable Confirm email under Authentication > Providers > Email, then try again." }, { status: 503 });
       }
-      if (signInError || !signedIn.user?.email_confirmed_at) {
+      if (signInError || !signedIn.user) {
         return NextResponse.json({
-          error: "This email may already have an account. If signup is unfinished, confirm your email and try again. Otherwise, try signing in or resetting your password.",
+          error: "This email already has an account. Check your password or sign in to submit a seller application.",
         }, { status: 409 });
-      }
-      if (parsed.data.accountType !== "VENDOR") {
-        return NextResponse.json({ error: "An account already uses this email. Sign in or reset your password instead." }, { status: 409 });
       }
       authUser = signedIn.user;
       recoveredExistingAccount = true;
     } else if (error) {
       console.error("Supabase sign-up rejected", { code: error.code, status: error.status });
-      const failure = signupAuthError(error.code, emailRedirectTo);
+      const failure = signupAuthError(error.code);
       return NextResponse.json({ error: failure.message }, { status: failure.status });
+    } else if (!data.session) {
+      return NextResponse.json({ error: "Email confirmation is still enabled in Supabase. Disable Confirm email under Authentication > Providers > Email, then retry signup." }, { status: 503 });
     }
     if (!authUser) {
       console.error("Supabase sign-up returned no user");
@@ -136,12 +117,12 @@ export async function POST(request: Request) {
       : null;
     await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone });
     if (recoveredExistingAccount) {
-      return NextResponse.json({ message: "Your account is ready. Submit your seller application to add farm details.", redirect: "/sell" }, { status: 200 });
+      return NextResponse.json({ message: "You are signed in. Submit your seller application; an admin must approve it before you can sell.", redirect: "/sell" }, { status: 200 });
     }
     const message = parsed.data.accountType === "VENDOR"
-      ? "Account created. Verify your email, then sign in and submit your seller application to add farm details."
-      : "Account created. Verify your email before signing in.";
-    return NextResponse.json({ message }, { status: 201 });
+      ? "Account created. Submit your seller application; an admin must approve it before you can sell."
+      : "Account created. You are signed in and can start shopping.";
+    return NextResponse.json({ message, redirect: parsed.data.accountType === "VENDOR" ? "/sell" : "/account" }, { status: 201 });
   } catch (error) {
     const configured = error instanceof Error && error.message === "AUTH_NOT_CONFIGURED";
     if (configured) return NextResponse.json({ error: "Authentication is not configured" }, { status: 503 });

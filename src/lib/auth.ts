@@ -26,7 +26,7 @@ export async function currentUser(): Promise<User | null> {
   let supabase;
   try { supabase = await supabaseServerClient(); } catch { return null; }
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at) return null;
+  if (!user) return null;
   return db.user.findUnique({ where: { authId: user.id } });
 }
 

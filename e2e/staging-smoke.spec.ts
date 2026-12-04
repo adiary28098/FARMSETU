@@ -51,7 +51,7 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/signup?type=VENDOR");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await expect(page.getByLabel("Account type")).toHaveValue("VENDOR");
-  await expect(page.getByText(/After confirming your email, sign in and submit your seller application/)).toBeVisible();
+  await expect(page.getByText(/After creating your account, submit a seller application/)).toBeVisible();
   await page.goto("/sell");
   const storeName = page.getByLabel(/Farm or store name/);
   await expect(storeName).toBeVisible();

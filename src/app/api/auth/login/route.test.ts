@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   supabaseServerClient: vi.fn(),
   findUnique: vi.fn(),
   findMany: vi.fn(),
+  sellerFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ supabaseServerClient: mocks.supabaseServerClient }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/db", () => ({
   db: {
     user: { findUnique: mocks.findUnique },
     userRoleGrant: { findMany: mocks.findMany },
+    seller: { findUnique: mocks.sellerFindUnique },
   },
 }));
 vi.mock("@/lib/local-demo-auth", () => ({
@@ -49,6 +51,7 @@ describe("login", () => {
     mocks.supabaseServerClient.mockResolvedValue(supabase);
     mocks.findUnique.mockResolvedValue(user);
     mocks.findMany.mockResolvedValue([]);
+    mocks.sellerFindUnique.mockResolvedValue(null);
     supabase.auth.signInWithPassword.mockResolvedValue({
       data: { user: { id: "auth-customer", email_confirmed_at: "2026-01-01" } },
       error: null,
@@ -76,17 +79,42 @@ describe("login", () => {
     const response = await POST(requestLogin());
     const result = await response.json();
 
-    expect(response.status).toBe(401);
-    expect(result.error).toContain("Confirm your email");
+    expect(response.status).toBe(503);
+    expect(result.error).toContain("Disable Confirm email");
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
-  it("requires the selected workspace role", async () => {
+  it("does not require Supabase's email-confirmed claim after login", async () => {
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: { id: "auth-customer" } },
+      error: null,
+    });
+
+    const response = await POST(requestLogin());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.redirect).toBe("/account");
+  });
+
+  it("sends a customer who selects seller to the application form without granting seller access", async () => {
     const response = await POST(requestLogin("VENDOR"));
     const result = await response.json();
 
-    expect(response.status).toBe(403);
-    expect(result.error).toContain("selected workspace");
-    expect(supabase.auth.signOut).toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(result.redirect).toBe("/sell");
+    expect(result.message).toContain("admin must approve");
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("allows applicants into the seller workspace while admin review is pending", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "VENDOR" }]);
+    mocks.sellerFindUnique.mockResolvedValue({ id: "seller-1", status: "PENDING" });
+
+    const response = await POST(requestLogin("VENDOR"));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.redirect).toBe("/vendor");
   });
 });

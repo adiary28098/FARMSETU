@@ -48,13 +48,12 @@ IMPORTANT CURRENT LIMITS
    Store that password in a password manager. If the role already exists, do not rerun CREATE USER; inspect it and rotate/change it deliberately instead.
 4. Use the Supabase transaction pooler endpoint on port 6543 for DATABASE_URL (Vercel runtime). Use the session pooler endpoint on port 5432 for DIRECT_URL (Prisma migrations). Use the exact host/username format copied from this project's Connect panel; for a custom pooler user it commonly includes prisma.<PROJECT_REF>. URL-encode the password if it contains reserved URL characters.
 5. This application accesses business data with Prisma on the server; it does not need Supabase Data API/PostgREST for its business tables. Keep the Data API disabled if it is not used elsewhere. If you intentionally expose any public-schema tables through the Data API, enable RLS and carefully written owner/role policies before enabling access. Do not use TO authenticated without row-ownership authorization.
-6. In Supabase Dashboard > Authentication > Providers, enable Email and email confirmation. Configure a production-capable SMTP sender before inviting real users.
-7. In Authentication > URL Configuration, set Site URL to the exact staging origin, e.g. https://khetbazaar-staging.example.com. Add these exact allowed redirect URLs (replace the hostname):
+6. In Supabase Dashboard > Authentication > Providers, enable Email and turn OFF **Confirm email**. Account creation must not send verification emails. Configure a production-capable SMTP sender for password-reset emails.
+7. In Authentication > URL Configuration, set Site URL to the exact staging origin, e.g. https://khetbazaar-staging.example.com. Add this allowed redirect URL (replace the hostname) for password resets:
 
-    https://khetbazaar-staging.example.com/auth/callback
     https://khetbazaar-staging.example.com/auth/callback?next=/account/password
 
-   Also add http://localhost:3000/auth/callback only if local development against this Supabase project is needed. Do not add broad wildcard production redirects.
+   Also add the localhost password-reset callback only if local development against this Supabase project is needed. Do not add broad wildcard production redirects.
 8. Copy the project's Project URL, publishable key, and server-only secret key privately. The service key must never be prefixed NEXT_PUBLIC_ or shipped to the browser.
 9. Back up the empty staging database or verify the provider restore point before the first migration.
 
@@ -144,7 +143,7 @@ Do not put these values in project files or Vercel settings. The bootstrap UUID 
 8. VERIFY STAGING AND OPERATIONS
 -------------------------------
 
-- Register a disposable customer; verify confirmation email, sign in/out, password reset, and customer-only order visibility.
+- Register a disposable customer without email verification; verify sign in/out, password reset, and customer-only order visibility.
 - Provision both Storage buckets with `npm run storage:setup`; test seller proof upload, short-lived reviewer preview, approval/rejection, and proof deletion using disposable documents.
 - Provision seller access by seller application and admin approval; verify vendor-only product/order/finance data and no access to another seller's records.
 - Verify admin role grants, revocation, audit logging, and denied role escalation.

@@ -58,11 +58,9 @@ STAGE 1 - CREATE ISOLATED STAGING SERVICES
 [ ] 1.2 Create a NEW Supabase project for staging (or use the staging Supabase
       project that owns the database). In Authentication settings:
       [ ] Enable email/password sign-in
-      [ ] Enable email confirmation
-      [ ] Configure a working email provider/template
+      [ ] Disable email confirmation so signup sends no verification email
+      [ ] Configure a working email provider/template for password resets
       [ ] Set Site URL to the staging origin from 0.1
-      [ ] Add this allowed redirect URL:
-          https://STAGING-HOST/auth/callback
       [ ] Add this password-reset redirect URL:
           https://STAGING-HOST/auth/callback?next=/account/password
       Replace STAGING-HOST with the actual staging hostname.
@@ -266,7 +264,7 @@ PASS/FAIL and a short, redacted result. Do not include customer personal data.
       unapproved products cannot be purchased.
       Result: ____________________________________________________________
 
-[ ] 6.2 Customer: signup, confirm email, login/logout, profile, addresses, cart,
+[ ] 6.2 Customer: signup without email confirmation, login/logout, profile, addresses, cart,
       order history, account deletion request, nearby search, purchase chart,
       product-scoped seller messages, and verified product reviews.
       Result: ____________________________________________________________
