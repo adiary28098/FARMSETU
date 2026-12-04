@@ -6,23 +6,31 @@ import type { Category } from "@prisma/client";
 import { PRODUCT_IMAGE_MAX_BYTES } from "@/lib/product-images";
 
 type CategoryOption = Pick<Category, "id" | "name">;
+type SellerOption = { id: string; storeName: string };
 
-export function VendorProductForm() {
+export function VendorProductForm({ admin = false, approvedSellers = null }: { admin?: boolean; approvedSellers?: SellerOption[] | null }) {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [image, setImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     void fetch("/api/categories").then(async response => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not load product categories.");
-      if (active) setCategories(body.categories ?? []);
+      if (active) {
+        setCategories(body.categories ?? []);
+        setCategoriesLoading(false);
+      }
     }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : "Could not load product categories.");
+      if (active) {
+        setError(reason instanceof Error ? reason.message : "Could not load product categories.");
+        setCategoriesLoading(false);
+      }
     });
     return () => { active = false; };
   }, []);
@@ -50,6 +58,7 @@ export function VendorProductForm() {
     setBusy(true);
     try {
       const payload = new FormData();
+      if (admin) payload.set("sellerId", String(fields.get("sellerId")));
       payload.set("name", String(fields.get("name")));
       payload.set("slug", String(fields.get("slug")));
       payload.set("categoryId", String(fields.get("categoryId")));
@@ -57,13 +66,22 @@ export function VendorProductForm() {
       payload.set("unit", String(fields.get("unit")));
       payload.set("pricePaise", String(Math.round(Number(fields.get("priceRupees")) * 100)));
       payload.set("stock", String(Number(fields.get("stock"))));
-      payload.set("imageUrl", String(fields.get("imageUrl") ?? ""));
+      const imageUrl = String(fields.get("imageUrl") ?? "").trim();
+      payload.set("imageUrl", imageUrl);
       if (image) payload.set("image", image);
 
-      const response = await fetch("/api/vendor/products", { method: "POST", body: payload });
+      if (image && imageUrl) {
+        setError("Choose an uploaded image or an image URL, not both.");
+        return;
+      }
+      if (!image && !imageUrl) {
+        setError("Add a product photo by uploading an image or providing an image URL.");
+        return;
+      }
+      const response = await fetch(admin ? "/api/admin/products" : "/api/vendor/products", { method: "POST", body: payload });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Product could not be submitted.");
-      setMessage("Product submitted for moderation.");
+      setMessage(admin ? "Product published and audit logged." : "Product submitted for moderation.");
       formElement.reset();
       setImage(null);
     } catch (reason) {
@@ -74,6 +92,12 @@ export function VendorProductForm() {
   }
 
   return <form onSubmit={event => void submit(event)} style={{ display: "grid", gap: 12, maxWidth: 620 }}>
+    {admin && <label>Approved seller<select className="forminput" name="sellerId" required>
+      <option value="">Choose a seller</option>
+      {(approvedSellers ?? []).map(seller => <option value={seller.id} key={seller.id}>{seller.storeName}</option>)}
+    </select></label>}
+    {admin && approvedSellers !== null && approvedSellers.length === 0 && <p role="status">No approved sellers are available for product listings.</p>}
+    {!categoriesLoading && categories.length === 0 && <p role="status">No active product categories are available.</p>}
     <label>Product name<input className="forminput" name="name" required minLength={2} maxLength={120} /></label>
     <label>Product URL slug<input className="forminput" name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
     <label>Category<select className="forminput" name="categoryId" required>
@@ -94,9 +118,9 @@ export function VendorProductForm() {
       />
     </label>
     {previewUrl && <Image src={previewUrl} alt="Product image preview" width={240} height={160} unoptimized style={{ width: 240, height: 160, objectFit: "cover", borderRadius: 8 }} />}
-    <label>Or use an image URL (optional)<input className="forminput" name="imageUrl" type="url" /></label>
+    <label>Or use a public image URL<input className="forminput" name="imageUrl" type="url" /></label>
     <small>Uploaded product photos are public on approved listings. Do not upload personal or sensitive images.</small>
-    <button className="primary" disabled={busy || categories.length === 0}>{busy ? "Submitting…" : "Submit product"}</button>
+    <button className="primary" disabled={busy || categoriesLoading || categories.length === 0 || (admin && !approvedSellers?.length)}>{busy ? "Submitting…" : admin ? "Publish product" : "Submit product"}</button>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </form>;

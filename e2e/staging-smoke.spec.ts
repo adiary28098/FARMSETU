@@ -48,11 +48,13 @@ test("storefront and sign-in pages render", async ({ page }) => {
   expect(mismatchResponse.status()).toBe(400);
   await page.goto("/signup?type=VENDOR");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByLabel("Account type")).toHaveValue("VENDOR");
+  await expect(page.getByText(/After confirming your email, sign in and submit your seller application/)).toBeVisible();
+  await page.goto("/sell");
   const storeName = page.getByLabel(/Farm or store name/);
   await expect(storeName).toBeVisible();
   await expect(storeName).not.toHaveAttribute("required", "");
   await expect(page.getByLabel(/Website/)).not.toHaveAttribute("required", "");
-  await expect(page.getByRole("button", { name: "Share approximate farm location" })).toBeVisible();
   expect((await page.request.get("/khetbazaar-farm.svg")).ok()).toBe(true);
   await page.goto("/products");
   await expect(page.getByRole("heading", { name: "Products near me" })).toBeVisible();
@@ -75,7 +77,7 @@ test("anonymous cart does not show protected checkout controls", async ({ page }
 });
 
 test("admin APIs reject anonymous access", async ({ request }) => {
-  for (const route of ["/api/admin/settings", "/api/vendor/dashboard", "/api/delivery/dashboard", "/api/orders"]) {
+  for (const route of ["/api/admin/settings", "/api/admin/products", "/api/vendor/dashboard", "/api/delivery/dashboard", "/api/orders"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(403);
   }
@@ -84,9 +86,23 @@ test("admin APIs reject anonymous access", async ({ request }) => {
   expect((await request.patch("/api/vendor/profile", { data: {} })).status()).toBe(403);
   expect((await request.post("/api/vendor/verification-document", { data: {} })).status()).toBe(403);
   expect((await request.post("/api/vendor/products", { data: {} })).status()).toBe(403);
+  expect((await request.post("/api/admin/products", { data: {} })).status()).toBe(403);
   expect((await request.get("/api/admin/vendors/not-a-seller/verification-document")).status()).toBe(403);
   expect((await request.post("/api/products/nearby", { data: {} })).status()).toBe(400);
   expect((await request.get("/api/products/not-a-product/reviews")).status()).toBe(200);
+});
+
+test("login, signup, and product pages fit a mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const route of ["/login", "/signup?type=VENDOR", "/products", "/admin"]) {
+    await page.goto(route);
+    await expect(page.locator("main")).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: document.documentElement.clientWidth,
+    }));
+    expect(dimensions.documentWidth, `${route} has horizontal overflow`).toBeLessThanOrEqual(dimensions.viewportWidth);
+  }
 });
 
 test("payment webhook rejects an unsigned event", async ({ request }) => {

@@ -5,7 +5,7 @@ import { supabaseServerClient } from "@/lib/auth";
 import { createLocalDemoSession, isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoPassword } from "@/lib/local-demo-auth";
 import type { Role } from "@prisma/client";
 import { canAccessWorkspace } from "@/lib/roles";
-const credentials = z.object({ email: z.string().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
+const credentials = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
 async function hasSelectedRole(user: { id: string; role: Role }, requested: Role) {
   const grants = await db.userRoleGrant.findMany({ where: { userId: user.id }, select: { role: true } });
   return canAccessWorkspace(user.role, grants.map(grant => grant.role), requested);
@@ -27,8 +27,14 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await supabaseServerClient();
-    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
-    if (error || !data.user?.email_confirmed_at) return NextResponse.json({ error: "Email or password is incorrect, or email verification is still pending" }, { status: 401 });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    });
+    if (error?.code === "email_not_confirmed") {
+      return NextResponse.json({ error: "Confirm your email before signing in. If the link expired, submit your details again from Create an account to receive a new one." }, { status: 401 });
+    }
+    if (error || !data.user?.email_confirmed_at) return NextResponse.json({ error: "Email or password is incorrect" }, { status: 401 });
     const user = await db.user.findUnique({ where: { authId: data.user.id } });
     if (!user?.active) { await supabase.auth.signOut(); return NextResponse.json({ error: "Account is unavailable" }, { status: 403 }); }
     if (!await hasSelectedRole(user, parsed.data.accountType)) { await supabase.auth.signOut(); return NextResponse.json({ error: "This account does not have access to the selected workspace." }, { status: 403 }); }

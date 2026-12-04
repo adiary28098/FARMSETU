@@ -34,7 +34,7 @@ Set these in a private local `.env.local` for local staging verification and as 
 
 ### Product image storage (staging setup)
 
-Seller uploads are public product photos (JPEG, PNG, or WebP; up to 4 MB). The Next.js API verifies the seller, file size, declared MIME type, and file signature, then uploads with the server-only Supabase secret key. Browser clients never receive write access to Storage. Anyone can view photos attached to public product listings; do not upload personal or sensitive images.
+Seller and administrator uploads are public product photos (JPEG, PNG, or WebP; up to 4 MB). New listings require a photo upload or an HTTP(S) image URL. The Next.js API verifies the seller/admin permission, file size, declared MIME type, and file signature, then uploads with the server-only Supabase secret key. Browser clients never receive write access to Storage. Anyone can view photos attached to public product listings; do not upload personal or sensitive images.
 
 Before creating buckets, verify privately that `SUPABASE_URL` and `SUPABASE_SECRET_KEY` point to the separate staging project. Set `FARMSETU_ENV=staging` and `FARMSETU_EXPECTED_SUPABASE_PROJECT_REF` to that project's reference, then run `npm run storage:setup`. The command verifies the project reference in the URL, creates/configures the legacy `farmsetu-products` public photo bucket (JPEG, PNG, WebP; 4 MB) and the private `khetbazaar-seller-verification` bucket (PDF, JPEG, PNG, WebP; 5 MB). It does not run as part of the production build. Do not run it against production. Configure both buckets in the separate production project before enabling uploads there.
 

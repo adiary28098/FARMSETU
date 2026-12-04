@@ -18,7 +18,9 @@ Protected routes require a verified Supabase session and the documented applicat
 
 Checkout accepts an idempotency key and server-computes all monetary totals. It creates one customer order and vendor suborders, then returns the Razorpay order details needed by the client. The client must call payment verification after the provider callback; the signed webhook is the trusted asynchronous confirmation path. Register `/api/payments/webhook` with Razorpay. Refund and settlement mutations require finance roles. See the route handlers for the precise request and response schema; endpoint access is checked on the server.
 
-`POST /api/auth/signup` creates a basic account for either customer or farmer/seller selection. After confirming email and signing in, a seller applicant submits farm/store details through `POST /api/vendor/onboarding`; profile and location details can be edited later.
+`POST /api/auth/signup` creates a basic account for either customer or farmer/seller selection. An unconfirmed existing account can request a fresh confirmation email by retrying signup. After confirming email and signing in, a seller applicant submits farm/store details through `POST /api/vendor/onboarding`; profile and location details can be edited later.
+
+`POST /api/vendor/products` creates a listing for the signed-in, approved seller and sends it for moderation. It requires a product photo upload (JPEG, PNG, or WebP; up to 4 MB) or an HTTP(S) image URL. `POST /api/admin/products` lets product administrators publish a listing immediately for an approved seller; it uses the same photo requirements and writes an audit log entry.
 
 Checkout reserves inventory for 20 minutes. The cron endpoint restores stock atomically for expired unpaid orders; if the provider captures a payment after expiry, KhetBazaar records the payment and submits a full refund rather than fulfilling the cancelled order. Monitor provider refund status and reconcile failures.
 

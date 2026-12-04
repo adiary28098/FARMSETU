@@ -5,7 +5,8 @@ KhetBazaar (Khet Se Bazaar Tak) is a multi-vendor Indian agricultural marketplac
 ## Implemented workflows
 
 - Public storefront, searchable product catalog/details, seller product submission, and administrator product moderation.
-- Seller product photo uploads to a public Supabase Storage bucket and seller-proof uploads to a private bucket, with server-side file-signature checks and private proofs deleted after review.
+- Product photo uploads for sellers and administrators to a public Supabase Storage bucket, plus seller-proof uploads to a private bucket, with server-side file-signature checks and private proofs deleted after review.
+- Admin product creation for approved sellers, with immediate publication and audit logging.
 - Customer and farmer/seller sign-up use the same basic account fields; verified users apply to sell later and can edit seller details from their dashboard.
 - Buyer-to-seller conversations tied to a product, with participant-only inbox/reply access and automatic refresh while open.
 - Verified product reviews restricted to customers with paid, delivered orders; only one review per customer/product.

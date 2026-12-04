@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       (!error && data.user?.identities?.length === 0);
     let authUser = error ? null : data.user;
     let recoveredExistingAccount = false;
-    if (duplicateAccount && parsed.data.accountType === "VENDOR") {
+    if (duplicateAccount) {
       const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -92,18 +92,21 @@ export async function POST(request: Request) {
           }, { status: 503 });
         }
         return NextResponse.json({
-          message: "A new confirmation email was sent. Confirm your email, then return here and retry seller signup.",
+          message: parsed.data.accountType === "VENDOR"
+            ? "A new confirmation email was sent. Confirm your email, then return here and retry seller signup."
+            : "A new confirmation email was sent. Confirm your email, then sign in.",
         }, { status: 200 });
       }
       if (signInError || !signedIn.user?.email_confirmed_at) {
         return NextResponse.json({
-          error: "This email may already have an account. If you started signup earlier, confirm your email and sign in, then apply to sell from For farmers. Otherwise, try signing in or resetting your password.",
+          error: "This email may already have an account. If signup is unfinished, confirm your email and try again. Otherwise, try signing in or resetting your password.",
         }, { status: 409 });
+      }
+      if (parsed.data.accountType !== "VENDOR") {
+        return NextResponse.json({ error: "An account already uses this email. Sign in or reset your password instead." }, { status: 409 });
       }
       authUser = signedIn.user;
       recoveredExistingAccount = true;
-    } else if (duplicateAccount) {
-      return NextResponse.json({ error: "An account may already use this email. Try signing in or resetting your password." }, { status: 409 });
     } else if (error) {
       console.error("Supabase sign-up rejected", { code: error.code, status: error.status });
       return NextResponse.json({ error: "Could not create account. Check your details or try signing in." }, { status: 400 });

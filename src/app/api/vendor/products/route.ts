@@ -21,7 +21,10 @@ const createProduct = z.object({
   unit: z.string().trim().min(1).max(30),
   pricePaise: z.number().int().positive().max(100_000_000),
   stock: z.number().int().min(0).max(100_000),
-  imageUrl: z.string().url().max(2048).optional(),
+  imageUrl: z.preprocess(
+    value => typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().url().max(2048).refine(value => ["http:", "https:"].includes(new URL(value).protocol)).optional(),
+  ),
 });
 
 export async function POST(request: Request) {
@@ -73,6 +76,9 @@ export async function POST(request: Request) {
   const parsed = createProduct.safeParse(fields);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid product details.", details: parsed.error.flatten() }, { status: 400 });
+  }
+  if (!image && !parsed.data.imageUrl) {
+    return NextResponse.json({ error: "Add a product photo by uploading an image or providing an image URL." }, { status: 400 });
   }
   const category = await db.category.findUnique({ where: { id: parsed.data.categoryId } });
   if (!category?.active) {

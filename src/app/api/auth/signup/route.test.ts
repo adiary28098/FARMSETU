@@ -15,7 +15,7 @@ vi.mock("@/lib/local-demo-auth", () => ({
 
 import { POST } from "./route";
 
-function requestSignup() {
+function requestSignup(accountType = "VENDOR") {
   return new Request("https://example.test/api/auth/signup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -23,7 +23,7 @@ function requestSignup() {
       name: "Test Farmer",
       email: "farmer@example.test",
       password: "FarmPassword123",
-      accountType: "VENDOR",
+      accountType,
     }),
   });
 }
@@ -123,6 +123,30 @@ describe("seller signup recovery", () => {
       type: "signup",
       email: "farmer@example.test",
       options: { emailRedirectTo: "https://farmsetu-kappa.vercel.app/auth/callback" },
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("resends confirmation for an unconfirmed customer account too", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "user_already_exists", status: 422 },
+    });
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { code: "email_not_confirmed", status: 400 },
+    });
+    supabase.auth.resend.mockResolvedValue({ error: null });
+
+    const response = await POST(requestSignup("CUSTOMER"));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.message).toContain("sign in");
+    expect(supabase.auth.resend).toHaveBeenCalledWith({
+      type: "signup",
+      email: "farmer@example.test",
+      options: { emailRedirectTo: "https://example.test/auth/callback" },
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
