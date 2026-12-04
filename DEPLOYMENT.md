@@ -20,6 +20,7 @@ Set these in a private local `.env.local` for local staging verification and as 
 | `DATABASE_URL` | Required Prisma runtime connection. For Vercel/Supabase use the TLS transaction pooler (port 6543) with `pgbouncer=true` and a low connection limit. |
 | `DIRECT_URL` | Required Prisma migration connection. Use the Supabase TLS session pooler (port 5432) or direct connection; never use transaction mode for migrations. |
 | `NEXT_PUBLIC_APP_URL` | Required canonical public origin for the environment; e.g. `https://<staging-domain>`. Never set this to localhost in Vercel. |
+| `AUTH_EMAIL_REDIRECT_URL` | Optional trusted origin for local cross-device confirmation/password-reset testing. Use the PC's LAN origin and add its exact callback URLs to the Supabase Auth allow list. Vercel's configured deployment origin takes precedence. |
 | `SUPABASE_URL` | Required Supabase project URL; server-side Auth client and admin tooling. |
 | `SUPABASE_PUBLISHABLE_KEY` | Required Supabase publishable key for Auth; low privilege, but currently read server-side and should not be prefixed `NEXT_PUBLIC_`. |
 | `SUPABASE_SECRET_KEY` | Server-only Supabase secret key; needed for account deletion and one-time Super Admin provisioning. Never expose to client bundles. |

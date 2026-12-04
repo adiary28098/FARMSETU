@@ -39,6 +39,8 @@ Create `.env.local` in the project root. Do not commit it. Use actual values cop
 
 Replace all placeholders. Supabase gives unique database host/user strings in its Connect dialog. URL-encode reserved characters in database passwords. `DATABASE_URL` is the transaction pooler for the serverless runtime; `DIRECT_URL` is used for migrations. Use the exact project URL and key formats shown in the Supabase Dashboard. Never put `SUPABASE_SECRET_KEY`, Razorpay secrets, database URLs, or `CRON_SECRET` in a `NEXT_PUBLIC_` variable.
 
+When opening confirmation or password-reset emails on a phone or another device, `localhost` refers to that device, not this computer. Start the server with `npm.cmd run dev -- --hostname 0.0.0.0`, set `AUTH_EMAIL_REDIRECT_URL` to the computer's LAN origin (for example, `http://192.168.1.25:3000`), open the app on that device through the same LAN address, and allow the two exact callback URLs below in Supabase. Allow the port through Windows Firewall if prompted. If the signup request itself uses the LAN address, the app can use that request origin when `NEXT_PUBLIC_APP_URL` is localhost. Use an HTTPS public origin for remote devices outside your LAN.
+
 Generate OTP and cron secrets in PowerShell if needed:
 
     node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -53,6 +55,11 @@ In Supabase Authentication settings, enable email/password and email confirmatio
 
     http://localhost:3000/auth/callback
     http://localhost:3000/auth/callback?next=/account/password
+
+For phone testing, replace `<PC_LAN_IP>` with the same LAN address used in `AUTH_EMAIL_REDIRECT_URL` and allow:
+
+    http://<PC_LAN_IP>:3000/auth/callback
+    http://<PC_LAN_IP>:3000/auth/callback?next=/account/password
 
 Use the new `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` variables. Legacy anon/service-role variable names remain compatibility fallbacks only.
 

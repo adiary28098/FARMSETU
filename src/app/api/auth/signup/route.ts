@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
+import { authRedirectUrl } from "@/lib/auth-redirect";
 
 const optionalPhone = z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -17,16 +18,6 @@ const signupSchema = z.object({
   password: z.string().min(10).max(128),
   accountType: z.enum(["CUSTOMER", "VENDOR"]).default("CUSTOMER"),
 });
-
-function authCallbackUrl(request: Request) {
-  const vercelHost = process.env.VERCEL_ENV === "production"
-    ? process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL
-    : process.env.VERCEL === "1" ? process.env.VERCEL_URL : undefined;
-  const appUrl = vercelHost
-    ? `https://${vercelHost}`
-    : process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
-  return new URL("/auth/callback", appUrl).toString();
-}
 
 async function saveSignup(
   authId: string,
@@ -68,7 +59,7 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await supabaseServerClient();
-    const emailRedirectTo = authCallbackUrl(request);
+    const emailRedirectTo = authRedirectUrl(request, "/auth/callback");
     const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo, data: { name: parsed.data.name } } });
     const duplicateAccount = error?.code === "user_already_exists" ||
       (!error && data.user?.identities?.length === 0);

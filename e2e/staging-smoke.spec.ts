@@ -37,6 +37,8 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
+  await page.goto("/login?error=verification");
+  await expect(page.locator("main [role='alert']")).toContainText("confirmation link is invalid or expired");
   await page.goto("/reset-password");
   await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
