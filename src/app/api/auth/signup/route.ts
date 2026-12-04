@@ -32,6 +32,30 @@ async function saveSignup(
   });
 }
 
+function signupAuthError(code: string | undefined, callbackUrl: string) {
+  switch (code) {
+    case "over_email_send_rate_limit":
+      return {
+        status: 429,
+        message: "Supabase's built-in email sender has reached its limit of 2 emails per hour for this project. Wait for the limit to reset or configure custom SMTP in Supabase, then try again.",
+      };
+    case "redirect_to_not_allowed":
+      return {
+        status: 503,
+        message: `Supabase rejected the confirmation URL. Add ${callbackUrl} to Supabase Auth's Redirect URLs, then try again.`,
+      };
+    case "email_address_invalid":
+      return { status: 400, message: "Supabase could not use that email address. Check it and try again." };
+    case "weak_password":
+      return { status: 400, message: "Choose a stronger password that meets the password requirements." };
+    case "signup_disabled":
+    case "email_provider_disabled":
+      return { status: 503, message: "Email account creation is disabled in Supabase. Enable email signups in the Auth provider settings." };
+    default:
+      return { status: 503, message: "Could not create the account. Check Supabase Auth email settings and try again." };
+  }
+}
+
 export async function POST(request: Request) {
   const parsed = signupSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Check your name, email, optional Indian mobile number, and password (10 characters minimum).", details: parsed.error.flatten() }, { status: 400 });
@@ -62,6 +86,7 @@ export async function POST(request: Request) {
     const emailRedirectTo = authRedirectUrl(request, "/auth/callback");
     const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo, data: { name: parsed.data.name } } });
     const duplicateAccount = error?.code === "user_already_exists" ||
+      error?.code === "email_exists" ||
       (!error && data.user?.identities?.length === 0);
     let authUser = error ? null : data.user;
     let recoveredExistingAccount = false;
@@ -78,9 +103,8 @@ export async function POST(request: Request) {
         });
         if (resendError) {
           console.error("Supabase signup confirmation resend failed", { code: resendError.code, status: resendError.status });
-          return NextResponse.json({
-            error: "Your account still needs email verification. Use the confirmation email already sent, or try again later.",
-          }, { status: 503 });
+          const failure = signupAuthError(resendError.code, emailRedirectTo);
+          return NextResponse.json({ error: failure.message }, { status: failure.status });
         }
         return NextResponse.json({
           message: parsed.data.accountType === "VENDOR"
@@ -100,7 +124,8 @@ export async function POST(request: Request) {
       recoveredExistingAccount = true;
     } else if (error) {
       console.error("Supabase sign-up rejected", { code: error.code, status: error.status });
-      return NextResponse.json({ error: "Could not create account. Check your details or try signing in." }, { status: 400 });
+      const failure = signupAuthError(error.code, emailRedirectTo);
+      return NextResponse.json({ error: failure.message }, { status: failure.status });
     }
     if (!authUser) {
       console.error("Supabase sign-up returned no user");

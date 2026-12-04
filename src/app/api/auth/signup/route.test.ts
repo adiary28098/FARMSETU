@@ -127,6 +127,27 @@ describe("seller signup recovery", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
+  it("shows the email limit when resending a confirmation is rate-limited", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "user_already_exists", status: 422 },
+    });
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { code: "email_not_confirmed", status: 400 },
+    });
+    supabase.auth.resend.mockResolvedValue({
+      error: { code: "over_email_send_rate_limit", status: 429 },
+    });
+
+    const response = await POST(requestSignup());
+    const result = await response.json();
+
+    expect(response.status).toBe(429);
+    expect(result.error).toContain("2 emails per hour");
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
   it("resends confirmation for an unconfirmed customer account too", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: null },
@@ -148,6 +169,35 @@ describe("seller signup recovery", () => {
       email: "farmer@example.test",
       options: { emailRedirectTo: "https://example.test/auth/callback" },
     });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("explains Supabase's built-in email sending limit", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "over_email_send_rate_limit", status: 429 },
+    });
+
+    const response = await POST(requestSignup());
+    const result = await response.json();
+
+    expect(response.status).toBe(429);
+    expect(result.error).toContain("2 emails per hour");
+    expect(result.error).toContain("custom SMTP");
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("explains when Supabase blocks the deployed confirmation callback", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "redirect_to_not_allowed", status: 400 },
+    });
+
+    const response = await POST(requestSignup());
+    const result = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(result.error).toContain("https://example.test/auth/callback");
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 

@@ -56,6 +56,8 @@ In Supabase Authentication settings, enable email/password and email confirmatio
     http://localhost:3000/auth/callback
     http://localhost:3000/auth/callback?next=/account/password
 
+Supabase's built-in email sender allows only 2 emails per hour across the project. Configure a custom SMTP provider in Supabase Auth settings before repeated signup testing; otherwise subsequent signups may be rate-limited even when using different email addresses.
+
 For phone testing, replace `<PC_LAN_IP>` with the same LAN address used in `AUTH_EMAIL_REDIRECT_URL` and allow:
 
     http://<PC_LAN_IP>:3000/auth/callback
