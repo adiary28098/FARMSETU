@@ -6,18 +6,19 @@ import { inr } from "@/lib/money";
 import type { Prisma } from "@prisma/client";
 
 const categories = [
-  { name: "Vegetables", description: "Everyday greens and seasonal picks", icon: Carrot },
-  { name: "Fruits", description: "Fresh, naturally sweet harvests", icon: Apple },
-  { name: "Dairy", description: "Locally made and farm fresh", icon: Milk },
-  { name: "Grains & Rice", description: "Staples with a traceable source", icon: Wheat },
-  { name: "Pulses", description: "Wholesome pantry essentials", icon: Sprout },
-  { name: "Farm essentials", description: "Useful goods for growing well", icon: PackageCheck },
+  { name: "Vegetables", slug: "vegetables", description: "Everyday greens and seasonal picks", icon: Carrot },
+  { name: "Fruits", slug: "fruits", description: "Fresh, naturally sweet harvests", icon: Apple },
+  { name: "Dairy", slug: "dairy", description: "Locally made and farm fresh", icon: Milk },
+  { name: "Grains & Rice", slug: "grains-rice", description: "Staples with a traceable source", icon: Wheat },
+  { name: "Pulses", slug: "pulses", description: "Wholesome pantry essentials", icon: Sprout },
+  { name: "Farm Boxes", slug: "farm-boxes", description: "Useful goods for growing well", icon: PackageCheck },
 ];
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   let products: Prisma.ProductGetPayload<{ include: { seller: true } }>[] = [];
+  let catalogError = false;
   try {
     products = await db.product.findMany({
       where: { status: "APPROVED", stock: { gt: 0 }, seller: { status: "APPROVED" } },
@@ -25,8 +26,9 @@ export default async function Home() {
       orderBy: { createdAt: "desc" },
       take: 4,
     });
-  } catch {
-    // Keep the storefront useful before the product catalog is configured.
+  } catch (error) {
+    console.error("Could not load featured marketplace products", error);
+    catalogError = true;
   }
 
   return <main className="home-page">
@@ -76,7 +78,7 @@ export default async function Home() {
         <Link className="text-link" href="/products">View all products <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
       <div className="category-grid">
-        {categories.map(({ name, description, icon: Icon }, index) => <Link className="category-card" key={name} href={`/products?category=${encodeURIComponent(name)}`}>
+        {categories.map(({ name, slug, description, icon: Icon }, index) => <Link className="category-card" key={name} href={`/products?category=${encodeURIComponent(slug)}`}>
           <span className="category-card-top"><span className="category-icon"><Icon size={23} strokeWidth={1.8} aria-hidden="true" /></span><span className="category-number">{String(index + 1).padStart(2, "0")}</span></span>
           <strong>{name}</strong>
           <small>{description}</small>
@@ -105,7 +107,10 @@ export default async function Home() {
               <small>{product.seller.storeName} · {product.unit}</small>
               <div className="productfoot"><b>{inr(product.pricePaise)}</b><span>View item <ArrowRight size={14} aria-hidden="true" /></span></div>
             </div>
-          </Link>) : <div className="empty featured-empty">
+          </Link>) : catalogError ? <div className="empty featured-empty" role="alert">
+            <span className="empty-icon"><Sprout size={24} aria-hidden="true" /></span>
+            <div><strong>Marketplace products are temporarily unavailable.</strong><p>Please try again later.</p></div>
+          </div> : <div className="empty featured-empty">
             <span className="empty-icon"><Sprout size={24} aria-hidden="true" /></span>
             <div><strong>The marketplace is ready to grow.</strong><p>Products from verified sellers will appear here as the catalog is set up.</p></div>
             <Link className="text-link" href="/sell">Become a seller <ArrowRight size={16} aria-hidden="true" /></Link>

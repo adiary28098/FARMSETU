@@ -2,7 +2,14 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Leaf, Search, ShoppingBasket, UserRound } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out-button";
 
-const categories = ["Vegetables", "Fruits", "Dairy", "Grains & Rice", "Pulses", "Farm essentials"];
+const categories = [
+  { name: "Vegetables", slug: "vegetables" },
+  { name: "Fruits", slug: "fruits" },
+  { name: "Dairy", slug: "dairy" },
+  { name: "Grains & Rice", slug: "grains-rice" },
+  { name: "Pulses", slug: "pulses" },
+  { name: "Farm Boxes", slug: "farm-boxes" },
+];
 
 export function SiteHeader({ userName }: { userName?: string }) {
   return <>
@@ -41,7 +48,7 @@ export function SiteHeader({ userName }: { userName?: string }) {
       <nav className="categorybar" aria-label="Shop categories">
         <div className="wrap categoryrow">
           <Link className="category-all" href="/products">Shop all</Link>
-          {categories.map(category => <Link key={category} href={`/products?category=${encodeURIComponent(category)}`}>{category}</Link>)}
+          {categories.map(category => <Link key={category.slug} href={`/products?category=${encodeURIComponent(category.slug)}`}>{category.name}</Link>)}
           <Link className="farmer-link" href="/signup?type=VENDOR">For farmers <ArrowRight size={15} aria-hidden="true" /></Link>
         </div>
       </nav>

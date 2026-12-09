@@ -75,13 +75,13 @@ describe("admin product creation", () => {
     });
   });
 
-  it("requires a product photo", async () => {
+  it("publishes a product without a photo using the storefront fallback image", async () => {
     const response = await POST(productRequest());
-    const result = await response.json();
 
-    expect(response.status).toBe(400);
-    expect(result.error).toContain("product photo");
-    expect(mocks.categoryFindUnique).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(tx.product.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ sellerId: "seller-1", status: "APPROVED" }),
+    });
   });
 
   it("rejects users without product administration access", async () => {

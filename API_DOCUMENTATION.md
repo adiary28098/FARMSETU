@@ -20,7 +20,7 @@ Checkout accepts an idempotency key and server-computes all monetary totals. It 
 
 `POST /api/auth/signup` creates and signs in a customer or farmer/seller account without email confirmation. Seller signup sends the user to the seller application form; `POST /api/vendor/onboarding` records the application as pending review. Admin approval is required before the seller can list products or process orders. Profile and location details can be edited later.
 
-`POST /api/vendor/products` creates a listing for the signed-in, approved seller and sends it for moderation. It requires a product photo upload (JPEG, PNG, or WebP; up to 4 MB) or an HTTP(S) image URL. `POST /api/admin/products` lets product administrators publish a listing immediately for an approved seller; it uses the same photo requirements and writes an audit log entry.
+`POST /api/vendor/products` creates a listing for the signed-in, approved seller and sends it for moderation. A product photo upload (JPEG, PNG, or WebP; up to 4 MB) or HTTP(S) image URL is optional; listings without a photo use the storefront fallback image. `POST /api/admin/products` lets product administrators publish a listing immediately for an approved seller and writes an audit log entry.
 
 Checkout reserves inventory for 20 minutes. The cron endpoint restores stock atomically for expired unpaid orders; if the provider captures a payment after expiry, KhetBazaar records the payment and submits a full refund rather than fulfilling the cancelled order. Monitor provider refund status and reconcile failures.
 

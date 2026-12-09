@@ -73,7 +73,7 @@ describe("vendor product creation", () => {
     });
   });
 
-  it("requires an image or image URL", async () => {
+  it("allows a product listing without a photo", async () => {
     const response = await POST(new Request("https://example.test/api/vendor/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,7 +88,9 @@ describe("vendor product creation", () => {
       }),
     }));
 
-    expect(response.status).toBe(400);
-    expect(mocks.productCreate).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(mocks.productCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ sellerId: "seller-1", status: "PENDING" }),
+    });
   });
 });

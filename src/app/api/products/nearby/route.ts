@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     longitudeCondition,
   ];
   if (q) conditions.push(Prisma.sql`p."name" ILIKE ${`%${q.replace(/[%_]/g, "\\$&")}%`}`);
-  if (category) conditions.push(Prisma.sql`c."name" ILIKE ${category}`);
+  if (category) conditions.push(Prisma.sql`(c."slug" = ${category.trim().toLowerCase()} OR c."name" ILIKE ${category})`);
 
   const distanceExpression = Prisma.sql`6371.0088 * 2 * ASIN(SQRT(LEAST(1.0,
     POWER(SIN(RADIANS(s."locationLat" - ${latitude}) / 2), 2) +

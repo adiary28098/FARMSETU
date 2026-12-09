@@ -74,10 +74,6 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
         setError("Choose an uploaded image or an image URL, not both.");
         return;
       }
-      if (!image && !imageUrl) {
-        setError("Add a product photo by uploading an image or providing an image URL.");
-        return;
-      }
       const response = await fetch(admin ? "/api/admin/products" : "/api/vendor/products", { method: "POST", body: payload });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Product could not be submitted.");
@@ -108,7 +104,7 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
     <label>Price (₹)<input className="forminput" name="priceRupees" type="number" min="0.01" step="0.01" required /></label>
     <label>Unit (for example kg, 500 g, litre)<input className="forminput" name="unit" required maxLength={30} /></label>
     <label>Available stock<input className="forminput" name="stock" type="number" min="0" max="100000" step="1" required /></label>
-    <label>Product photo (JPEG, PNG, or WebP; up to 4 MB)
+    <label>Product photo (optional; JPEG, PNG, or WebP; up to 4 MB)
       <input
         className="forminput"
         name="image"
@@ -119,7 +115,7 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
     </label>
     {previewUrl && <Image src={previewUrl} alt="Product image preview" width={240} height={160} unoptimized style={{ width: 240, height: 160, objectFit: "cover", borderRadius: 8 }} />}
     <label>Or use a public image URL<input className="forminput" name="imageUrl" type="url" /></label>
-    <small>Uploaded product photos are public on approved listings. Do not upload personal or sensitive images.</small>
+    <small>Without a photo, the marketplace uses a default image. Uploaded photos are public on approved listings; do not upload personal or sensitive images.</small>
     <button className="primary" disabled={busy || categoriesLoading || categories.length === 0 || (admin && !approvedSellers?.length)}>{busy ? "Submitting…" : admin ? "Publish product" : "Submit product"}</button>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}

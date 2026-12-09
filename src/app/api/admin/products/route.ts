@@ -97,10 +97,6 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid product details.", details: parsed.error.flatten() }, { status: 400 });
   }
-  if (!image && !parsed.data.imageUrl) {
-    return NextResponse.json({ error: "Add a product photo by uploading an image or providing an image URL." }, { status: 400 });
-  }
-
   const [category, seller] = await Promise.all([
     db.category.findUnique({ where: { id: parsed.data.categoryId } }),
     db.seller.findUnique({ where: { id: parsed.data.sellerId }, select: { id: true, status: true } }),
