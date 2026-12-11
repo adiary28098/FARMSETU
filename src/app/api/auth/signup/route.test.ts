@@ -102,7 +102,7 @@ describe("seller signup recovery", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("reports when Supabase still requires email confirmation for an existing account", async () => {
+  it("asks an existing unconfirmed seller applicant to confirm their email", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: null },
       error: { code: "user_already_exists", status: 422 },
@@ -115,12 +115,12 @@ describe("seller signup recovery", () => {
     const response = await POST(requestSignup());
     const result = await response.json();
 
-    expect(response.status).toBe(503);
-    expect(result.error).toContain("Disable Confirm email");
+    expect(response.status).toBe(409);
+    expect(result.error).toContain("confirm your email");
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("does not treat a signup without a session as successful", async () => {
+  it("provisions the seller application and asks the user to confirm when signup has no session", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: { id: "auth-user" }, session: null },
       error: null,
@@ -129,9 +129,31 @@ describe("seller signup recovery", () => {
     const response = await POST(requestSignup());
     const result = await response.json();
 
-    expect(response.status).toBe(503);
-    expect(result.error).toContain("Disable Confirm email");
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(response.status).toBe(202);
+    expect(result.message).toContain("confirm your address");
+    expect(result.message).toContain("pending seller application");
+    expect(tx.user.upsert).toHaveBeenCalled();
+    expect(mocks.ensureSellerApplication).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "local-user" }));
+    expect(supabase.auth.signUp).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ emailRedirectTo: "https://example.test/auth/callback?next=/account" }),
+    }));
+  });
+
+  it("creates a customer profile and asks for email confirmation when signup has no session", async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { user: { id: "auth-customer" }, session: null },
+      error: null,
+    });
+
+    const response = await POST(requestSignup("CUSTOMER"));
+    const result = await response.json();
+
+    expect(response.status).toBe(202);
+    expect(result.message).toContain("confirm your address");
+    expect(mocks.ensureSellerApplication).not.toHaveBeenCalled();
+    expect(tx.user.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { authId: "auth-customer" },
+    }));
   });
 
   it("creates a pending seller application for a new seller signup", async () => {
@@ -159,7 +181,7 @@ describe("seller signup recovery", () => {
     expect(mocks.ensureSellerApplication).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "local-user" }));
   });
 
-  it("creates and signs in a customer without email confirmation", async () => {
+  it("creates and signs in a customer when email confirmation is disabled", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: { id: "auth-customer" }, session: { access_token: "session-token" } },
       error: null,

@@ -38,7 +38,7 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
   await page.goto("/login?error=verification");
-  await expect(page.locator("main [role='alert']")).toContainText("confirmation link is invalid or expired");
+  await expect(page.locator("main [role='alert']")).toContainText("sign-in link is invalid or expired");
   await page.goto("/reset-password");
   await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
@@ -51,7 +51,7 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await page.goto("/signup?type=VENDOR");
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await expect(page.getByLabel("Account type")).toHaveValue("VENDOR");
-  await expect(page.getByText(/After creating your account, submit a seller application/)).toBeVisible();
+  await expect(page.getByText(/pending seller application/)).toBeVisible();
   await page.goto("/sell");
   const storeName = page.getByLabel(/Farm or store name/);
   await expect(storeName).toBeVisible();
@@ -62,7 +62,7 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Products near me" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
   await page.goto("/vendor/products/new");
-  await expect(page.getByLabel("Product photo (JPEG, PNG, or WebP; up to 4 MB)")).toBeVisible();
+  await expect(page.getByLabel(/Product photo.*JPEG, PNG, or WebP/)).toBeVisible();
 });
 
 test("anonymous cart does not show protected checkout controls", async ({ page }) => {

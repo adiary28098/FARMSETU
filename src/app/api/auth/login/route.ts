@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       password: parsed.data.password,
     });
     if (error?.code === "email_not_confirmed") {
-      return NextResponse.json({ error: "Email confirmation is still enabled in Supabase. Disable Confirm email under Authentication > Providers > Email, then try again." }, { status: 503 });
+      return NextResponse.json({ error: "Confirm your email using the link we sent before signing in." }, { status: 401 });
     }
     if (error || !data.user) return NextResponse.json({ error: "Email or password is incorrect" }, { status: 401 });
     const user = await db.user.findUnique({ where: { authId: data.user.id } });

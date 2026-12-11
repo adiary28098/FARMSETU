@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
+import { authRedirectUrl } from "@/lib/auth-redirect";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
 import { ensureSellerApplication } from "@/lib/seller-applications";
 
@@ -40,7 +41,7 @@ function signupAuthError(code: string | undefined) {
     case "over_email_send_rate_limit":
       return {
         status: 503,
-        message: "Supabase is still trying to send a confirmation email. Disable Confirm email under Authentication > Providers > Email, then retry signup.",
+        message: "Too many signup emails were requested. Wait a few minutes before trying again, or contact support if the issue continues.",
       };
     case "email_address_invalid":
       return { status: 400, message: "Supabase could not use that email address. Check it and try again." };
@@ -83,7 +84,14 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await supabaseServerClient();
-    const { data, error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { data: { name: parsed.data.name } } });
+    const { data, error } = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: {
+        data: { name: parsed.data.name },
+        emailRedirectTo: authRedirectUrl(request, "/auth/callback?next=/account"),
+      },
+    });
     const duplicateAccount = error?.code === "user_already_exists" ||
       error?.code === "email_exists" ||
       (!error && data.user?.identities?.length === 0);
@@ -98,7 +106,7 @@ export async function POST(request: Request) {
         password: parsed.data.password,
       });
       if (signInError?.code === "email_not_confirmed") {
-        return NextResponse.json({ error: "Email confirmation is still enabled in Supabase. Disable Confirm email under Authentication > Providers > Email, then try again." }, { status: 503 });
+        return NextResponse.json({ error: "An account already uses this email. Check your inbox and confirm your email before signing in." }, { status: 409 });
       }
       if (signInError || !signedIn.user) {
         return NextResponse.json({
@@ -111,8 +119,6 @@ export async function POST(request: Request) {
       console.error("Supabase sign-up rejected", { code: error.code, status: error.status });
       const failure = signupAuthError(error.code);
       return NextResponse.json({ error: failure.message }, { status: failure.status });
-    } else if (!data.session) {
-      return NextResponse.json({ error: "Email confirmation is still enabled in Supabase. Disable Confirm email under Authentication > Providers > Email, then retry signup." }, { status: 503 });
     }
     if (!authUser) {
       console.error("Supabase sign-up returned no user");
@@ -122,6 +128,12 @@ export async function POST(request: Request) {
       ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
       : null;
     await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone }, parsed.data.accountType);
+    if (!data.session && !recoveredExistingAccount) {
+      const message = parsed.data.accountType === "VENDOR"
+        ? "Account and pending seller application created. Check your email and confirm your address before signing in; then complete your seller profile and upload verification proof."
+        : "Account created. Check your email and confirm your address before signing in.";
+      return NextResponse.json({ message }, { status: 202 });
+    }
     if (recoveredExistingAccount) {
       return NextResponse.json({ message: "Your seller application is ready. Complete your profile and upload verification proof from account settings.", redirect: "/account" }, { status: 200 });
     }

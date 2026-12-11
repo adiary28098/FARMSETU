@@ -51,14 +51,16 @@ Use separate values for each environment. Razorpay must stay in Test Mode until 
 3. CONFIGURE SUPABASE AUTH
 --------------------------
 
-In Supabase Authentication settings, enable email/password and turn OFF **Confirm email** under Authentication > Providers > Email. Set Site URL to `http://localhost:3000` and allow this callback URL for password resets:
+In Supabase Authentication settings, enable email/password. Email confirmation can remain enabled; configure SMTP and the confirmation email template. Set Site URL to `http://localhost:3000` and allow these callback URLs:
 
+    http://localhost:3000/auth/callback
     http://localhost:3000/auth/callback?next=/account/password
 
-Signups do not send confirmation emails. Password-reset emails still require a working SMTP sender; Supabase's built-in sender is limited to 2 emails per hour across the project, so configure custom SMTP for reliable reset emails.
+The first URL handles signup confirmation and the second handles password resets. Supabase's built-in sender is rate limited; configure custom SMTP for reliable confirmation and reset emails.
 
-For phone testing, replace `<PC_LAN_IP>` with the same LAN address used in `AUTH_EMAIL_REDIRECT_URL` and allow:
+For phone testing, replace `<PC_LAN_IP>` with the same LAN address used in `AUTH_EMAIL_REDIRECT_URL` and allow both callbacks:
 
+    http://<PC_LAN_IP>:3000/auth/callback
     http://<PC_LAN_IP>:3000/auth/callback?next=/account/password
 
 Use the new `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` variables. Legacy anon/service-role variable names remain compatibility fallbacks only.
@@ -84,12 +86,12 @@ After configuring Supabase callback URLs and `.env.local`:
 
 Open http://localhost:3000. Check http://localhost:3000/api/health; expect HTTP 200 and database connected. Stop with Ctrl+C. Restart the server after any environment changes.
 
-Create test customer and seller accounts without email verification. Seller access requires an application and admin approval; the Master Admin provisions staff roles. Password-reset testing still requires SMTP. This guide does not use the historical local sandbox users or seed data.
+Create test customer and seller accounts; when email confirmation is enabled, verify each signup through the received email before signing in. Seller access requires an application and admin approval; the Master Admin provisions staff roles. Password-reset testing requires SMTP. This guide does not use the historical local sandbox users or seed data.
 
 6. VERIFY PROVIDER FLOWS
 ------------------------
 
-- Test signup without email confirmation, sign-in to the assigned workspace, sign-out, and password reset.
+- Test signup with email confirmation enabled, follow the callback link, sign in to the assigned workspace, sign out, and reset the password.
 - Test owner boundaries with separate test customers and vendors.
 - Test Razorpay test-order creation, successful and failed test payments, invalid signatures, duplicate webhook delivery, refund processing, and reconciliation.
 - Configure the test webhook URL as `https://<STAGING_HOST>/api/payments/webhook` and select payment.captured, payment.failed, refund.processed, and refund.failed.

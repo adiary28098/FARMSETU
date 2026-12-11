@@ -76,7 +76,7 @@ describe("login", () => {
     });
   });
 
-  it("explains how to recover an unconfirmed account", async () => {
+  it("asks unconfirmed users to verify their email before signing in", async () => {
     supabase.auth.signInWithPassword.mockResolvedValue({
       data: { user: null },
       error: { code: "email_not_confirmed" },
@@ -85,8 +85,8 @@ describe("login", () => {
     const response = await POST(requestLogin());
     const result = await response.json();
 
-    expect(response.status).toBe(503);
-    expect(result.error).toContain("Disable Confirm email");
+    expect(response.status).toBe(401);
+    expect(result.error).toContain("Confirm your email");
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
