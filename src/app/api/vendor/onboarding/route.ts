@@ -31,26 +31,56 @@ export async function POST(request: Request) {
   const slug = parsed.data.slug || createSellerSlug(storeName, user.id);
   try {
     const seller = await db.$transaction(async tx => {
-      const created = await tx.seller.create({
-        data: {
-          storeName,
-          slug,
-          description: parsed.data.description ?? "",
-          website: parsed.data.website,
-          userId: user.id,
-          status: "PENDING",
-        },
-      });
+      const existing = await tx.seller.findUnique({ where: { userId: user.id } });
+      if (existing && existing.status !== "PENDING" && existing.status !== "REJECTED") {
+        throw new Error("SELLER_APPLICATION_CLOSED");
+      }
+      const seller = existing
+        ? await tx.seller.update({
+          where: { id: existing.id },
+          data: {
+            storeName,
+            slug,
+            description: parsed.data.description ?? "",
+            website: parsed.data.website,
+            status: "PENDING",
+            verifiedAt: null,
+          },
+        })
+        : await tx.seller.create({
+          data: {
+            storeName,
+            slug,
+            description: parsed.data.description ?? "",
+            website: parsed.data.website,
+            userId: user.id,
+            status: "PENDING",
+          },
+        });
       await tx.userRoleGrant.upsert({
         where: { userId_role: { userId: user.id, role: "VENDOR" } },
         create: { userId: user.id, role: "VENDOR" },
         update: {},
       });
-      await tx.auditLog.create({ data: { actorId: user.id, action: "SELLER_APPLICATION_SUBMITTED", entity: "Seller", entityId: created.id } });
-      return created;
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: existing?.status === "REJECTED"
+            ? "SELLER_APPLICATION_RESUBMITTED"
+            : existing
+              ? "SELLER_APPLICATION_UPDATED"
+              : "SELLER_APPLICATION_SUBMITTED",
+          entity: "Seller",
+          entityId: seller.id,
+        },
+      });
+      return seller;
     });
     return NextResponse.json({ seller }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "SELLER_APPLICATION_CLOSED") {
+      return NextResponse.json({ error: "This seller application is already approved or closed. Update your seller profile from account settings." }, { status: 409 });
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "An application already exists or the store URL is already in use." }, { status: 409 });
     }

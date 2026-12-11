@@ -91,7 +91,7 @@ export function VendorDashboard() {
     {notice && <p role="status">{notice}</p>}
     {data && <>
       <p>Application status: <b>{data.seller.status}</b></p>
-      {!approved && <p>Your farm/store is under review. Product listing and order tools will unlock after approval.</p>}
+      {!approved && <p>Your farm/store needs admin approval before you can list products. Complete your seller profile and upload verification proof in <Link href="/account">account settings</Link> so your application can be reviewed.</p>}
       <FarmLocationForm locationName={data.seller.locationName} locationState={data.seller.locationState} hasLocation={data.seller.hasLocation} />
       <div className="benefit">
         <div><b>Products</b><p>{data.seller.productCount}</p></div>

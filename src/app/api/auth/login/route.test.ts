@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   findMany: vi.fn(),
   sellerFindUnique: vi.fn(),
+  transaction: vi.fn(),
+  ensureSellerApplication: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ supabaseServerClient: mocks.supabaseServerClient }));
@@ -13,8 +15,10 @@ vi.mock("@/lib/db", () => ({
     user: { findUnique: mocks.findUnique },
     userRoleGrant: { findMany: mocks.findMany },
     seller: { findUnique: mocks.sellerFindUnique },
+    $transaction: mocks.transaction,
   },
 }));
+vi.mock("@/lib/seller-applications", () => ({ ensureSellerApplication: mocks.ensureSellerApplication }));
 vi.mock("@/lib/local-demo-auth", () => ({
   isLocalDemoMode: () => false,
   isLoopbackHost: () => false,
@@ -52,6 +56,8 @@ describe("login", () => {
     mocks.findUnique.mockResolvedValue(user);
     mocks.findMany.mockResolvedValue([]);
     mocks.sellerFindUnique.mockResolvedValue(null);
+    mocks.transaction.mockImplementation((callback: (client: object) => unknown) => callback({}));
+    mocks.ensureSellerApplication.mockResolvedValue({ id: "seller-1", status: "PENDING" });
     supabase.auth.signInWithPassword.mockResolvedValue({
       data: { user: { id: "auth-customer", email_confirmed_at: "2026-01-01" } },
       error: null,
@@ -97,13 +103,15 @@ describe("login", () => {
     expect(result.redirect).toBe("/account");
   });
 
-  it("sends a customer who selects seller to the application form without granting seller access", async () => {
+  it("creates a pending seller application when a customer opens the seller workspace", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "VENDOR" }]);
     const response = await POST(requestLogin("VENDOR"));
     const result = await response.json();
 
     expect(response.status).toBe(200);
-    expect(result.redirect).toBe("/sell");
-    expect(result.message).toContain("admin must approve");
+    expect(result.redirect).toBe("/account");
+    expect(result.message).toContain("pending seller application");
+    expect(mocks.ensureSellerApplication).toHaveBeenCalled();
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
   });
 
@@ -115,6 +123,6 @@ describe("login", () => {
     const result = await response.json();
 
     expect(response.status).toBe(200);
-    expect(result.redirect).toBe("/vendor");
+    expect(result.redirect).toBe("/account");
   });
 });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
+import { ensureSellerApplication } from "@/lib/seller-applications";
 
 const optionalPhone = z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -21,13 +22,16 @@ const signupSchema = z.object({
 async function saveSignup(
   authId: string,
   input: { email: string; name: string; phone: string | null },
+  accountType: "CUSTOMER" | "VENDOR",
 ) {
   return db.$transaction(async tx => {
-    return tx.user.upsert({
+    const user = await tx.user.upsert({
       where: { authId },
       create: { authId, ...input },
       update: { name: input.name, phone: input.phone },
     });
+    if (accountType === "VENDOR") await ensureSellerApplication(tx, user);
+    return user;
   });
 }
 
@@ -61,11 +65,13 @@ export async function POST(request: Request) {
         const phone = parsed.data.phone
           ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
           : null;
-        return tx.user.create({ data: { email, name: parsed.data.name, phone, role: "CUSTOMER" } });
+        const created = await tx.user.create({ data: { email, name: parsed.data.name, phone, role: "CUSTOMER" } });
+        if (parsed.data.accountType === "VENDOR") await ensureSellerApplication(tx, created);
+        return created;
       });
       setLocalDemoPassword(user.id, email, parsed.data.password);
       const message = parsed.data.accountType === "VENDOR"
-        ? "Local demo account created. Sign in, then submit your seller application to add farm details."
+        ? "Local demo account and pending seller application created. Sign in to complete your profile and upload verification proof."
         : "Local demo account created. Email confirmation is disabled in local demo mode; sign in with the password you chose.";
       return NextResponse.json({ message, demo: true }, { status: 201 });
     } catch (error) {
@@ -115,14 +121,14 @@ export async function POST(request: Request) {
     const phone = parsed.data.phone
       ? parsed.data.phone.startsWith("+") ? parsed.data.phone : `+91${parsed.data.phone}`
       : null;
-    await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone });
+    await saveSignup(authUser.id, { email: parsed.data.email, name: parsed.data.name, phone }, parsed.data.accountType);
     if (recoveredExistingAccount) {
-      return NextResponse.json({ message: "You are signed in. Submit your seller application; an admin must approve it before you can sell.", redirect: "/sell" }, { status: 200 });
+      return NextResponse.json({ message: "Your seller application is ready. Complete your profile and upload verification proof from account settings.", redirect: "/account" }, { status: 200 });
     }
     const message = parsed.data.accountType === "VENDOR"
-      ? "Account created. Submit your seller application; an admin must approve it before you can sell."
+      ? "Account and pending seller application created. Complete your profile and upload verification proof from account settings."
       : "Account created. You are signed in and can start shopping.";
-    return NextResponse.json({ message, redirect: parsed.data.accountType === "VENDOR" ? "/sell" : "/account" }, { status: 201 });
+    return NextResponse.json({ message, redirect: "/account" }, { status: 201 });
   } catch (error) {
     const configured = error instanceof Error && error.message === "AUTH_NOT_CONFIGURED";
     if (configured) return NextResponse.json({ error: "Authentication is not configured" }, { status: 503 });

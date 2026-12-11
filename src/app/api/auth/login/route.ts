@@ -5,12 +5,13 @@ import { supabaseServerClient } from "@/lib/auth";
 import { createLocalDemoSession, isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoPassword } from "@/lib/local-demo-auth";
 import type { Role } from "@prisma/client";
 import { canAccessWorkspace } from "@/lib/roles";
+import { ensureSellerApplication } from "@/lib/seller-applications";
 const credentials = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
 async function hasSelectedRole(user: { id: string; role: Role }, requested: Role) {
   const grants = await db.userRoleGrant.findMany({ where: { userId: user.id }, select: { role: true } });
   return canAccessWorkspace(user.role, grants.map(grant => grant.role), requested);
 }
-const sellerApplicationMessage = "You are signed in with your customer account. Submit a seller application; an admin must approve it before you can sell.";
+const sellerApplicationMessage = "Your pending seller application is ready. Complete your profile and upload verification proof from account settings for admin review.";
 function redirectFor(role: string) { return role === "CUSTOMER" ? "/account" : role === "VENDOR" ? "/vendor" : role === "DELIVERY_PARTNER" ? "/delivery" : "/admin"; }
 export async function POST(request: Request) {
   const parsed = credentials.safeParse(await request.json().catch(() => null));
@@ -20,17 +21,19 @@ export async function POST(request: Request) {
     const userId = verifyLocalDemoPassword(parsed.data.email, parsed.data.password);
     const user = userId ? await db.user.findUnique({ where: { id: userId } }) : null;
     if (!user?.active) return NextResponse.json({ error: "Email or password is incorrect, or the account is unavailable" }, { status: 401 });
+    const seller = parsed.data.accountType === "VENDOR"
+      ? await db.$transaction(tx => ensureSellerApplication(tx, user))
+      : null;
     if (!await hasSelectedRole(user, parsed.data.accountType)) {
-      if (parsed.data.accountType === "VENDOR" && !await db.seller.findUnique({ where: { userId: user.id }, select: { id: true } })) {
-        const session = createLocalDemoSession(user.id);
-        const response = NextResponse.json({ user: { name: user.name, role: user.role }, demo: true, message: sellerApplicationMessage, redirect: "/sell" });
-        response.cookies.set(LOCAL_DEMO_COOKIE, session.token, { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: session.maxAge });
-        return response;
-      }
       return NextResponse.json({ error: "This account does not have access to the selected workspace." }, { status: 403 });
     }
     const session = createLocalDemoSession(user.id);
-    const response = NextResponse.json({ user: { name: user.name, role: user.role }, demo: true, redirect: redirectFor(parsed.data.accountType) });
+    const response = NextResponse.json({
+      user: { name: user.name, role: user.role },
+      demo: true,
+      redirect: seller && seller.status !== "APPROVED" ? "/account" : redirectFor(parsed.data.accountType),
+      ...(seller && seller.status !== "APPROVED" ? { message: sellerApplicationMessage } : {}),
+    });
     response.cookies.set(LOCAL_DEMO_COOKIE, session.token, { httpOnly: true, sameSite: "lax", secure: false, path: "/", maxAge: session.maxAge });
     return response;
   }
@@ -46,14 +49,18 @@ export async function POST(request: Request) {
     if (error || !data.user) return NextResponse.json({ error: "Email or password is incorrect" }, { status: 401 });
     const user = await db.user.findUnique({ where: { authId: data.user.id } });
     if (!user?.active) { await supabase.auth.signOut(); return NextResponse.json({ error: "Account is unavailable" }, { status: 403 }); }
+    const seller = parsed.data.accountType === "VENDOR"
+      ? await db.$transaction(tx => ensureSellerApplication(tx, user))
+      : null;
     if (!await hasSelectedRole(user, parsed.data.accountType)) {
-      if (parsed.data.accountType === "VENDOR" && !await db.seller.findUnique({ where: { userId: user.id }, select: { id: true } })) {
-        return NextResponse.json({ user: { name: user.name, role: user.role }, message: sellerApplicationMessage, redirect: "/sell" });
-      }
       await supabase.auth.signOut();
       return NextResponse.json({ error: "This account does not have access to the selected workspace." }, { status: 403 });
     }
-    return NextResponse.json({ user: { name: user.name, role: user.role }, redirect: redirectFor(parsed.data.accountType) });
+    return NextResponse.json({
+      user: { name: user.name, role: user.role },
+      redirect: seller && seller.status !== "APPROVED" ? "/account" : redirectFor(parsed.data.accountType),
+      ...(seller && seller.status !== "APPROVED" ? { message: sellerApplicationMessage } : {}),
+    });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error && error.message === "AUTH_NOT_CONFIGURED" ? "Authentication is not configured" : "Could not sign in" }, { status: 503 });
   }

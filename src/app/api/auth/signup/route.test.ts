@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   supabaseServerClient: vi.fn(),
   transaction: vi.fn(),
+  ensureSellerApplication: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ supabaseServerClient: mocks.supabaseServerClient }));
 vi.mock("@/lib/db", () => ({ db: { $transaction: mocks.transaction } }));
+vi.mock("@/lib/seller-applications", () => ({ ensureSellerApplication: mocks.ensureSellerApplication }));
 vi.mock("@/lib/local-demo-auth", () => ({
   isLocalDemoMode: () => false,
   isLoopbackHost: () => false,
@@ -55,6 +57,7 @@ describe("seller signup recovery", () => {
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     mocks.supabaseServerClient.mockResolvedValue(supabase);
     mocks.transaction.mockImplementation((callback: (client: typeof tx) => unknown) => callback(tx));
+    mocks.ensureSellerApplication.mockResolvedValue({ id: "seller-profile", status: "PENDING" });
   });
 
   it("lets an existing seller applicant continue without requiring email verification", async () => {
@@ -71,15 +74,14 @@ describe("seller signup recovery", () => {
     const result = await response.json();
 
     expect(response.status).toBe(200);
-    expect(result.redirect).toBe("/sell");
-    expect(result.message).toContain("admin must approve");
+    expect(result.redirect).toBe("/account");
+    expect(result.message).toContain("seller application is ready");
     expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({
       email: "farmer@example.test",
       password: "FarmPassword123",
     });
     expect(tx.user.upsert).toHaveBeenCalled();
-    expect(tx.seller.create).not.toHaveBeenCalled();
-    expect(tx.userRoleGrant.upsert).not.toHaveBeenCalled();
+    expect(mocks.ensureSellerApplication).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "local-user" }));
   });
 
   it("does not provision an existing account when its password is incorrect", async () => {
@@ -132,7 +134,7 @@ describe("seller signup recovery", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("creates only the basic customer row for a new seller signup", async () => {
+  it("creates a pending seller application for a new seller signup", async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: { id: "auth-user" }, session: { access_token: "session-token" } },
       error: null,
@@ -142,8 +144,8 @@ describe("seller signup recovery", () => {
     const result = await response.json();
 
     expect(response.status).toBe(201);
-    expect(result.message).toContain("admin must approve");
-    expect(result.redirect).toBe("/sell");
+    expect(result.message).toContain("pending seller application");
+    expect(result.redirect).toBe("/account");
     expect(tx.user.upsert).toHaveBeenCalledWith({
       where: { authId: "auth-user" },
       create: {
@@ -154,8 +156,7 @@ describe("seller signup recovery", () => {
       },
       update: { name: "Test Farmer", phone: null },
     });
-    expect(tx.seller.create).not.toHaveBeenCalled();
-    expect(tx.userRoleGrant.upsert).not.toHaveBeenCalled();
+    expect(mocks.ensureSellerApplication).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "local-user" }));
   });
 
   it("creates and signs in a customer without email confirmation", async () => {
@@ -170,6 +171,7 @@ describe("seller signup recovery", () => {
     expect(response.status).toBe(201);
     expect(result.redirect).toBe("/account");
     expect(result.message).toContain("signed in");
+    expect(mocks.ensureSellerApplication).not.toHaveBeenCalled();
     expect(tx.user.upsert).toHaveBeenCalledWith({
       where: { authId: "auth-customer" },
       create: {
