@@ -54,27 +54,28 @@ export function AdminDashboard() {
       return;
     }
     const [metricsResponse, sellersResponse, productsResponse, settingsResponse] = responses;
-    const metricsData = await metricsResponse.json();
-    if (metricsResponse.ok) setMetrics(metricsData);
-    else setError(metricsData.error);
-    const sellersData = await sellersResponse.json().catch(() => ({}));
-    if (sellersResponse.ok) {
+    const metricsData = await metricsResponse.json().catch(() => null);
+    if (metricsResponse.ok && metricsData) setMetrics(metricsData);
+    else setError(metricsData?.error ?? "Could not load admin metrics.");
+    const sellersData = await sellersResponse.json().catch(() => null);
+    if (sellersResponse.ok && sellersData) {
       setSellers(sellersData.sellers ?? []);
       setSellerApplicationsError("");
     } else {
       setSellerApplicationsError(sellersData.error ?? "Could not load seller applications.");
     }
     setSellerApplicationsLoaded(true);
-    const productsData = await productsResponse.json();
-    if (productsResponse.ok) {
+    const productsData = await productsResponse.json().catch(() => null);
+    if (productsResponse.ok && productsData) {
       setProducts(productsData.products ?? []);
       setApprovedSellers(productsData.sellers ?? []);
     } else {
       setApprovedSellers([]);
       setError(productsData.error ?? "Could not load approved sellers.");
     }
-    const settingsData = await settingsResponse.json();
-    if (settingsResponse.ok) setSettings(settingsData.settings);
+    const settingsData = await settingsResponse.json().catch(() => null);
+    if (settingsResponse.ok && settingsData) setSettings(settingsData.settings);
+    else setError(settingsData?.error ?? "Could not load platform settings.");
   }
 useEffect(()=>{void load();},[]);async function moderate(path:string,status:string){const r=await fetch(path,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,reason:status.toLowerCase().replaceAll("_"," ")+" after admin review"})});const d=await r.json();if(!r.ok)setError(d.error??"Review failed");else{setNotice("Review saved and audit logged.");await load();}}
 async function saveSettings(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!settings)return;const f=new FormData(e.currentTarget);const payload={commissionBps:Number(f.get("commissionBps")),deliveryFeePaise:Math.round(Number(f.get("deliveryFeeRupees"))*100),freeDeliveryThresholdPaise:Math.round(Number(f.get("freeRupeeThreshold"))*100),minimumOrderPaise:Math.round(Number(f.get("minimumRupees"))*100),taxBps:Number(f.get("taxBps")),maintenanceMode:f.get("maintenanceMode")==="on"};const r=await fetch("/api/admin/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)setError(d.error??"Settings could not be saved");else{setSettings(d.settings);setNotice("Platform settings saved. New checkouts will use these values.");}}

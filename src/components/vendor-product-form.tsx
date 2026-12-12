@@ -20,8 +20,8 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
   useEffect(() => {
     let active = true;
     void fetch("/api/categories").then(async response => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not load product categories.");
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body) throw new Error(body?.error ?? "Could not load product categories.");
       if (active) {
         setCategories(body.categories ?? []);
         setCategoriesLoading(false);
@@ -75,8 +75,8 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
         return;
       }
       const response = await fetch(admin ? "/api/admin/products" : "/api/vendor/products", { method: "POST", body: payload });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Product could not be submitted.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) throw new Error(result?.error ?? "Product could not be submitted.");
       setMessage(admin ? "Product published and audit logged." : "Product submitted for moderation.");
       formElement.reset();
       setImage(null);

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { authRedirectUrl } from "@/lib/auth-redirect";
 import { isLocalDemoMode, isLoopbackHost, setLocalDemoPassword } from "@/lib/local-demo-auth";
-import { ensureSellerApplication } from "@/lib/seller-applications";
+import { ensureSellerApplication, SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
 
 const optionalPhone = z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -33,7 +33,7 @@ async function saveSignup(
     });
     if (accountType === "VENDOR") await ensureSellerApplication(tx, user);
     return user;
-  });
+  }, SELLER_WORKFLOW_TRANSACTION_OPTIONS);
 }
 
 function signupAuthError(code: string | undefined) {
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
         const created = await tx.user.create({ data: { email, name: parsed.data.name, phone, role: "CUSTOMER" } });
         if (parsed.data.accountType === "VENDOR") await ensureSellerApplication(tx, created);
         return created;
-      });
+      }, SELLER_WORKFLOW_TRANSACTION_OPTIONS);
       setLocalDemoPassword(user.id, email, parsed.data.password);
       const message = parsed.data.accountType === "VENDOR"
         ? "Local demo account and pending seller application created. Sign in to complete your profile and upload verification proof."

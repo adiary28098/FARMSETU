@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({ supabaseServerClient: mocks.supabaseServerClient }));
 vi.mock("@/lib/db", () => ({ db: { $transaction: mocks.transaction } }));
-vi.mock("@/lib/seller-applications", () => ({ ensureSellerApplication: mocks.ensureSellerApplication }));
+vi.mock("@/lib/seller-applications", () => ({
+  ensureSellerApplication: mocks.ensureSellerApplication,
+  SELLER_WORKFLOW_TRANSACTION_OPTIONS: { maxWait: 10_000, timeout: 15_000 },
+}));
 vi.mock("@/lib/local-demo-auth", () => ({
   isLocalDemoMode: () => false,
   isLoopbackHost: () => false,
@@ -134,6 +137,7 @@ describe("seller signup recovery", () => {
     expect(result.message).toContain("pending seller application");
     expect(tx.user.upsert).toHaveBeenCalled();
     expect(mocks.ensureSellerApplication).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "local-user" }));
+    expect(mocks.transaction).toHaveBeenCalledWith(expect.any(Function), { maxWait: 10_000, timeout: 15_000 });
     expect(supabase.auth.signUp).toHaveBeenCalledWith(expect.objectContaining({
       options: expect.objectContaining({ emailRedirectTo: "https://example.test/auth/callback?next=/account" }),
     }));

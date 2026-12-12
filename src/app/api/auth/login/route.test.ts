@@ -18,7 +18,10 @@ vi.mock("@/lib/db", () => ({
     $transaction: mocks.transaction,
   },
 }));
-vi.mock("@/lib/seller-applications", () => ({ ensureSellerApplication: mocks.ensureSellerApplication }));
+vi.mock("@/lib/seller-applications", () => ({
+  ensureSellerApplication: mocks.ensureSellerApplication,
+  SELLER_WORKFLOW_TRANSACTION_OPTIONS: { maxWait: 10_000, timeout: 15_000 },
+}));
 vi.mock("@/lib/local-demo-auth", () => ({
   isLocalDemoMode: () => false,
   isLoopbackHost: () => false,
@@ -112,6 +115,7 @@ describe("login", () => {
     expect(result.redirect).toBe("/account");
     expect(result.message).toContain("pending seller application");
     expect(mocks.ensureSellerApplication).toHaveBeenCalled();
+    expect(mocks.transaction).toHaveBeenCalledWith(expect.any(Function), { maxWait: 10_000, timeout: 15_000 });
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
   });
 

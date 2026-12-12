@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
 import {
   detectSellerProofFormat,
   SELLER_VERIFICATION_BUCKET,
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
       await tx.auditLog.create({
         data: { actorId: user.id, action: "SELLER_VERIFICATION_DOCUMENT_SUBMITTED", entity: "Seller", entityId: seller.id },
       });
-    });
+    }, SELLER_WORKFLOW_TRANSACTION_OPTIONS);
   } catch (error) {
     const { error: cleanupError } = await storage.storage.from(SELLER_VERIFICATION_BUCKET).remove([path]);
     if (cleanupError) {

@@ -5,7 +5,7 @@ import { supabaseServerClient } from "@/lib/auth";
 import { createLocalDemoSession, isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoPassword } from "@/lib/local-demo-auth";
 import type { Role } from "@prisma/client";
 import { canAccessWorkspace } from "@/lib/roles";
-import { ensureSellerApplication } from "@/lib/seller-applications";
+import { ensureSellerApplication, SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
 const credentials = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
 async function hasSelectedRole(user: { id: string; role: Role }, requested: Role) {
   const grants = await db.userRoleGrant.findMany({ where: { userId: user.id }, select: { role: true } });
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const user = userId ? await db.user.findUnique({ where: { id: userId } }) : null;
     if (!user?.active) return NextResponse.json({ error: "Email or password is incorrect, or the account is unavailable" }, { status: 401 });
     const seller = parsed.data.accountType === "VENDOR"
-      ? await db.$transaction(tx => ensureSellerApplication(tx, user))
+      ? await db.$transaction(tx => ensureSellerApplication(tx, user), SELLER_WORKFLOW_TRANSACTION_OPTIONS)
       : null;
     if (!await hasSelectedRole(user, parsed.data.accountType)) {
       return NextResponse.json({ error: "This account does not have access to the selected workspace." }, { status: 403 });
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     const user = await db.user.findUnique({ where: { authId: data.user.id } });
     if (!user?.active) { await supabase.auth.signOut(); return NextResponse.json({ error: "Account is unavailable" }, { status: 403 }); }
     const seller = parsed.data.accountType === "VENDOR"
-      ? await db.$transaction(tx => ensureSellerApplication(tx, user))
+      ? await db.$transaction(tx => ensureSellerApplication(tx, user), SELLER_WORKFLOW_TRANSACTION_OPTIONS)
       : null;
     if (!await hasSelectedRole(user, parsed.data.accountType)) {
       await supabase.auth.signOut();

@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { createSellerSlug } from "@/lib/seller-profile";
 
+export const SELLER_WORKFLOW_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
+
 export async function ensureSellerApplication(
   tx: Prisma.TransactionClient,
   user: { id: string; name: string },

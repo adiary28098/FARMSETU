@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
 import { SELLER_VERIFICATION_BUCKET, sellerVerificationStorage } from "@/lib/seller-verification";
 const reviewSchema = z.object({ status: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]), reason: z.string().trim().min(3).max(500) });
 export async function PATCH(request: Request, { params }: { params: Promise<{id:string}> }) {
@@ -41,6 +42,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{id:
     }
     await tx.auditLog.create({ data: { actorId: actor.id, action: `SELLER_${parsed.data.status}`, entity: "Seller", entityId: id, metadata: { reason: parsed.data.reason } } });
     return seller;
-  });
+  }, SELLER_WORKFLOW_TRANSACTION_OPTIONS);
   return result ? NextResponse.json({ seller: result }) : NextResponse.json({ error: "Pending seller application not found" }, { status: 404 });
 }

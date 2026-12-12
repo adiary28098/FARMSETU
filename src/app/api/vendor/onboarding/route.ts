@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { createSellerSlug, sellerWebsiteSchema } from "@/lib/seller-profile";
+import { SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
 
 const optionalText = (max: number) => z.preprocess(
   value => typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
         },
       });
       return seller;
-    });
+    }, SELLER_WORKFLOW_TRANSACTION_OPTIONS);
     return NextResponse.json({ seller }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "SELLER_APPLICATION_CLOSED") {
