@@ -3,8 +3,8 @@ import { z } from "zod";
 import { setLocalDemoPassword } from "../src/lib/local-demo-auth";
 
 const prisma = new PrismaClient();
-const roleSchema = z.enum(["SUPER_ADMIN", "CUSTOMER", "VENDOR", "DELIVERY_PARTNER"]);
-const accountsSchema = z.array(z.object({ email: z.string().email(), name: z.string().min(2), role: roleSchema, password: z.string().min(12) })).length(4);
+const roleSchema = z.enum(["ADMIN", "CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "STAFF"]);
+const accountsSchema = z.array(z.object({ email: z.string().email(), name: z.string().min(2), role: roleSchema, password: z.string().min(12) })).length(5);
 const categories = [
   ["Vegetables", "vegetables"], ["Fruits", "fruits"], ["Dairy", "dairy"], ["Grains & Rice", "grains-rice"],
   ["Pulses", "pulses"], ["Spices", "spices"], ["Honey & Eggs", "honey-eggs"], ["Farm Boxes", "farm-boxes"],
@@ -16,24 +16,28 @@ async function main() {
   }
   process.env.LOCAL_DEMO_SEED = "1";
   let raw: unknown;
-  try { raw = JSON.parse(process.env.DEMO_USERS_JSON ?? ""); } catch { throw new Error("DEMO_USERS_JSON must contain four local demo accounts."); }
+  try { raw = JSON.parse(process.env.DEMO_USERS_JSON ?? ""); } catch { throw new Error("DEMO_USERS_JSON must contain five local demo accounts."); }
   const parsed = accountsSchema.safeParse(raw);
-  if (!parsed.success) throw new Error("DEMO_USERS_JSON must contain four accounts with email, name, one of SUPER_ADMIN/CUSTOMER/VENDOR/DELIVERY_PARTNER, and a 12+ character password.");
+  if (!parsed.success) throw new Error("DEMO_USERS_JSON must contain five accounts with email, name, one of ADMIN/CUSTOMER/VENDOR/DELIVERY_PARTNER/STAFF, and a 12+ character password.");
   const roles = new Set(parsed.data.map(account => account.role));
-  if (roles.size !== 4) throw new Error("Configure one unique demo account for each role.");
+  if (roles.size !== 5) throw new Error("Configure one unique demo account for each role.");
 
   for (const [name, slug] of categories) await prisma.category.upsert({ where: { slug }, create: { name, slug }, update: { name, active: true } });
-  const createdUsers = new Map<Role, string>();
+  const createdUsers = new Map<string, string>();
   for (const account of parsed.data) {
-    const phone = account.role === "SUPER_ADMIN" ? null : account.role === "CUSTOMER" ? "+919876543201" : account.role === "VENDOR" ? "+919876543202" : "+919876543203";
+    const primaryRole: Role = account.role;
+    const phone = account.role === "ADMIN" || account.role === "STAFF" ? null : account.role === "CUSTOMER" ? "+919876543201" : account.role === "VENDOR" ? "+919876543202" : "+919876543203";
     const user = await prisma.user.upsert({
       where: { email: account.email.toLowerCase() },
-      create: { email: account.email.toLowerCase(), name: account.name, role: account.role, phone },
-      update: { name: account.name, role: account.role, active: true, authId: null, phone },
+      create: { email: account.email.toLowerCase(), name: account.name, role: primaryRole, phone },
+      update: { name: account.name, role: primaryRole, active: true, authId: null, phone },
     });
-    createdUsers.set(account.role as Role, user.id);
-    if (account.role !== "CUSTOMER") {
+    createdUsers.set(account.role, user.id);
+    if (account.role !== "CUSTOMER" && account.role !== "STAFF") {
       await prisma.userRoleGrant.upsert({ where: { userId_role: { userId: user.id, role: "CUSTOMER" } }, create: { userId: user.id, role: "CUSTOMER" }, update: {} });
+    }
+    if (account.role === "STAFF") {
+      await prisma.userRoleGrant.upsert({ where: { userId_role: { userId: user.id, role: "FINANCE_ADMIN" } }, create: { userId: user.id, role: "FINANCE_ADMIN" }, update: {} });
     }
     setLocalDemoPassword(user.id, user.email, account.password);
   }
@@ -68,7 +72,7 @@ async function main() {
   if (existingAddress) await prisma.address.update({ where: { id: existingAddress.id }, data: { line1: "1 Demo Street", city: "Pune", state: "Maharashtra", pinCode: "411001", isDefault: true } });
   else await prisma.address.create({ data: { userId: customerId, label: "Demo Home", line1: "1 Demo Street", city: "Pune", state: "Maharashtra", pinCode: "411001", isDefault: true } });
   await prisma.cart.upsert({ where: { customerId }, create: { customerId }, update: {} });
-  console.log("Created four local demo roles, an approved sample vendor/product, a customer address, and a demo delivery profile. Passwords are stored as local scrypt hashes.");
+  console.log("Created five local demo roles, an approved sample vendor/product, a customer address, and a demo delivery profile. Passwords are stored as local scrypt hashes.");
 }
 
 main().catch(error => { console.error(error instanceof Error ? error.message : "Local demo seed failed"); process.exitCode = 1; }).finally(async () => prisma.$disconnect());

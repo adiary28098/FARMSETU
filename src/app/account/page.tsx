@@ -66,7 +66,7 @@ export default function Account() {
     }
   }
 
-  const adminRoles = ["ADMIN", "SUPER_ADMIN", "OPERATIONS_ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN", "MARKETING_ADMIN", "PRODUCT_MODERATOR", "SELLER_VERIFICATION", "CONTENT_MANAGER"];
+  const adminRoles = ["OPERATIONS_ADMIN", "FINANCE_ADMIN", "SUPPORT_ADMIN", "MARKETING_ADMIN", "PRODUCT_MODERATOR", "SELLER_VERIFICATION", "CONTENT_MANAGER"];
 
   return <main className="wrap status" style={{ textAlign: "left" }}>
     <Link href="/">← KhetBazaar</Link>
@@ -92,7 +92,7 @@ export default function Account() {
         {profile.roles.includes("CUSTOMER") && <Link href="/orders">Your orders</Link>}
         {profile.roles.includes("VENDOR") && <Link href="/vendor">Seller workspace</Link>}
         {profile.roles.includes("DELIVERY_PARTNER") && <Link href="/delivery">Delivery workspace</Link>}
-        {profile.roles.some(role => adminRoles.includes(role)) && <Link href="/admin">Admin workspace</Link>}
+        {(profile.role === "ADMIN" || profile.role === "SUPER_ADMIN" || profile.roles.some(role => adminRoles.includes(role))) && <Link href="/admin">Admin workspace</Link>}
       </p>
       {purchases.length > 0 && <MonthlyChart title="Monthly purchases" points={purchases} />}
       <SignOutButton />

@@ -18,7 +18,7 @@ async function signInAs(page: import("@playwright/test").Page, role: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password").fill(credentials.password);
-  const workspace = role === "SUPER_ADMIN" ? "ADMIN" : role;
+  const workspace = role;
   await page.getByLabel("Sign in to").selectOption(workspace);
   const loginResponse = page.waitForResponse(response => response.url().endsWith("/api/auth/login"));
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -36,6 +36,9 @@ test("storefront and sign-in pages render", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  for (const accountType of ["Customer", "Seller", "Admin", "Staff"]) {
+    await expect(page.getByLabel("Sign in to").getByRole("option", { name: accountType })).toBeAttached();
+  }
   await expect(page.getByRole("link", { name: /forgot password/i })).toBeVisible();
   await page.goto("/login?error=verification");
   await expect(page.locator("main [role='alert']")).toContainText("sign-in link is invalid or expired");
@@ -138,12 +141,12 @@ test("local demo vendor can sign in and see the seeded farm product", async ({ p
 test("local demo administrator and delivery partner accounts open their workspaces", async ({ page }) => {
   test.skip(externalTarget || !localDemoFlows, "Set KhetBazaar_E2E_LOCAL_DEMO=1 only when targeting a local development server.");
   test.setTimeout(120_000);
-  await signInAs(page, "SUPER_ADMIN");
+  await signInAs(page, "ADMIN");
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin control center" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Super Admin staff access" })).toBeVisible();
-  await expect(page.getByPlaceholder("Registered user email")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Super Admin platform settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff access" })).toBeVisible();
+  await expect(page.getByPlaceholder("Staff member email")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin platform settings" })).toBeVisible();
   const pendingProduct = page.locator("article.product").filter({ hasText: "Demo Pending Chickpeas" });
   const noPendingProducts = page.getByText("No products waiting for review.", { exact: true });
   await expect(pendingProduct.or(noPendingProducts)).toBeVisible();
@@ -151,6 +154,11 @@ test("local demo administrator and delivery partner accounts open their workspac
     await pendingProduct.getByRole("button", { name: "Approve" }).click();
     await expect(page.getByRole("status")).toContainText("Review saved and audit logged.");
   }
+  await page.evaluate(() => fetch("/api/auth/logout", { method: "POST" }));
+  await signInAs(page, "STAFF");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Admin control center" })).toBeVisible();
+  expect((await page.request.get("/api/admin/settings")).status()).toBe(403);
   await page.evaluate(() => fetch("/api/auth/logout", { method: "POST" }));
   await page.goto("/login");
   await signInAs(page, "DELIVERY_PARTNER");

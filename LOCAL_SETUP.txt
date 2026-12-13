@@ -86,7 +86,7 @@ After configuring Supabase callback URLs and `.env.local`:
 
 Open http://localhost:3000. Check http://localhost:3000/api/health; expect HTTP 200 and database connected. Stop with Ctrl+C. Restart the server after any environment changes.
 
-Create test customer and seller accounts; when email confirmation is enabled, verify each signup through the received email before signing in. Seller access requires an application and admin approval; the Master Admin provisions staff roles. Password-reset testing requires SMTP. This guide does not use the historical local sandbox users or seed data.
+Create test customer and seller accounts; when email confirmation is enabled, verify each signup through the received email before signing in. Seller access requires an application and admin approval; the Admin invites staff and provisions staff permission roles. Password-reset testing requires SMTP. This guide does not use the historical local sandbox users or seed data.
 
 6. VERIFY PROVIDER FLOWS
 ------------------------

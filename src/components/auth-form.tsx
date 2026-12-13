@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
-type AccountType = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN";
+type AccountType = "CUSTOMER" | "VENDOR" | "DELIVERY_PARTNER" | "ADMIN" | "STAFF";
 
 export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "login" | "signup"; initialAccountType?: "CUSTOMER" | "VENDOR" }) {
   const router = useRouter();
@@ -12,7 +12,7 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
   const [busy, setBusy] = useState(false);
   const [accountType, setAccountType] = useState<AccountType>(initialAccountType);
   function selectAccountType(value: string): value is AccountType {
-    return value === "CUSTOMER" || value === "VENDOR" || value === "DELIVERY_PARTNER" || value === "ADMIN";
+    return value === "CUSTOMER" || value === "VENDOR" || value === "DELIVERY_PARTNER" || value === "ADMIN" || value === "STAFF";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,7 +39,7 @@ export function AuthForm({ mode, initialAccountType = "CUSTOMER" }: { mode: "log
   }
   return <form onSubmit={submit} className="auth-form">
     {mode === "signup" && <label>Full name<input required name="name" autoComplete="name" minLength={2} maxLength={100} className="forminput"/></label>}
-    <label>{mode === "signup" ? "Account type" : "Sign in to"}<select name="accountType" value={accountType} onChange={event => { if (selectAccountType(event.target.value)) setAccountType(event.target.value); }} className="forminput"><option value="CUSTOMER">Customer</option>{mode === "login" ? <><option value="VENDOR">Seller / farmer</option><option value="DELIVERY_PARTNER">Delivery partner</option><option value="ADMIN">Admin / Super Admin</option></> : <option value="VENDOR">Farmer / seller</option>}</select></label>
+    <label>{mode === "signup" ? "Account type" : "Sign in to"}<select name="accountType" value={accountType} onChange={event => { if (selectAccountType(event.target.value)) setAccountType(event.target.value); }} className="forminput"><option value="CUSTOMER">Customer</option>{mode === "login" ? <><option value="VENDOR">Seller</option><option value="ADMIN">Admin</option><option value="STAFF">Staff</option><option value="DELIVERY_PARTNER">Delivery partner</option></> : <option value="VENDOR">Seller</option>}</select></label>
     {mode === "signup" && accountType === "VENDOR" && <p>We’ll create your pending seller application. Complete your profile and upload verification proof from account settings; an admin must approve it before you can sell.</p>}
     <label>Email<input required name="email" type="email" autoComplete="email" className="forminput"/></label>
     {mode === "signup" && <label>Indian mobile number (optional)<input name="phone" type="tel" autoComplete="tel" placeholder="9876543210" pattern="(\+91)?[6-9][0-9]{9}" className="forminput"/></label>}

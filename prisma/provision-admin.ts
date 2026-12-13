@@ -51,6 +51,14 @@ async function main() {
     where: { email },
   });
 
+  const existingAdmins = await prisma.user.findMany({
+    where: { active: true, role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+    select: { id: true },
+  });
+  if (existingAdmins.some(admin => admin.id !== existing?.id)) {
+    throw new Error("An active admin account already exists; refusing to provision a second admin.");
+  }
+
   // 5. Ensure this Auth UID is not linked to another user
   const authOwner = await prisma.user.findUnique({
     where: { authId },
@@ -68,7 +76,7 @@ async function main() {
         where: { id: existing.id },
         data: {
           authId,
-          role: "SUPER_ADMIN",
+          role: "ADMIN",
           active: true,
         },
       })
@@ -79,7 +87,7 @@ async function main() {
           name: String(
             data.user.user_metadata?.name ?? data.user.email
           ),
-          role: "SUPER_ADMIN",
+          role: "ADMIN",
           active: true,
         },
       });
@@ -88,14 +96,14 @@ async function main() {
   await prisma.auditLog.create({
     data: {
       actorId: user.id,
-      action: "SUPER_ADMIN_BOOTSTRAPPED",
+      action: "ADMIN_BOOTSTRAPPED",
       entity: "User",
       entityId: user.id,
     },
   });
 
   console.log(
-    `FARMSETU Super Admin provisioned for ${user.email}.`
+    `KhetBazaar admin provisioned for ${user.email}.`
   );
   console.log(
     "Remove FARMSETU_BOOTSTRAP_AUTH_ID from your environment after provisioning."

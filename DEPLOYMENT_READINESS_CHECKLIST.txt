@@ -213,7 +213,7 @@ STAGE 4 - FIRST DEPLOY CHECKS AND SUPER ADMIN
       [ ] Logout
       [ ] Password reset email and reset callback
 
-[ ] 4.3 Provision the first staging Super Admin. Do this only from a trusted
+[ ] 4.3 Provision the single staging Admin. Do this only from a trusted
       computer and only after confirming that your local shell points to the
       STAGING database and STAGING Supabase project.
       a. In Supabase Authentication > Users, copy the verified staging user's
@@ -227,7 +227,7 @@ STAGE 4 - FIRST DEPLOY CHECKS AND SUPER ADMIN
          npm.cmd run admin:provision
          Remove-Item Env:FARMSETU_BOOTSTRAP_AUTH_ID
 
-      d. Confirm the command reports Super Admin provisioned, then verify the
+      d. Confirm the command reports Admin provisioned, then verify the
          account can sign into /admin.
       [ ] Staging target verified before command
       [ ] Admin provision command succeeded

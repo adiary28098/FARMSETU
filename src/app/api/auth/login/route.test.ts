@@ -129,4 +129,43 @@ describe("login", () => {
     expect(response.status).toBe(200);
     expect(result.redirect).toBe("/account");
   });
+
+  it("allows the primary Admin account into the admin workspace", async () => {
+    mocks.findUnique.mockResolvedValue({ ...user, role: "ADMIN" });
+
+    const response = await POST(requestLogin("ADMIN"));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.redirect).toBe("/admin");
+  });
+
+  it("allows staff with a permission grant into the staff workspace", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "FINANCE_ADMIN" }]);
+
+    const response = await POST(requestLogin("STAFF"));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.redirect).toBe("/admin");
+  });
+
+  it("does not allow staff permission grants to sign in as Admin", async () => {
+    mocks.findMany.mockResolvedValue([{ role: "FINANCE_ADMIN" }]);
+
+    const response = await POST(requestLogin("ADMIN"));
+    const result = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(result.error).toContain("does not have access");
+    expect(supabase.auth.signOut).toHaveBeenCalled();
+  });
+
+  it("does not allow a staff account with no remaining permissions into the staff workspace", async () => {
+    mocks.findUnique.mockResolvedValue({ ...user, role: "STAFF" });
+
+    const response = await POST(requestLogin("STAFF"));
+
+    expect(response.status).toBe(403);
+  });
 });

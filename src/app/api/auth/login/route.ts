@@ -4,15 +4,21 @@ import { db } from "@/lib/db";
 import { supabaseServerClient } from "@/lib/auth";
 import { createLocalDemoSession, isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoPassword } from "@/lib/local-demo-auth";
 import type { Role } from "@prisma/client";
-import { canAccessWorkspace } from "@/lib/roles";
+import { canAccessWorkspace, STAFF_ROLES } from "@/lib/roles";
 import { ensureSellerApplication, SELLER_WORKFLOW_TRANSACTION_OPTIONS } from "@/lib/seller-applications";
-const credentials = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN"]).default("CUSTOMER") });
-async function hasSelectedRole(user: { id: string; role: Role }, requested: Role) {
+const credentials = z.object({ email: z.string().trim().email().transform(value => value.toLowerCase()), password: z.string().min(1).max(128), accountType: z.enum(["CUSTOMER", "VENDOR", "DELIVERY_PARTNER", "ADMIN", "STAFF"]).default("CUSTOMER") });
+type LoginWorkspace = z.infer<typeof credentials>["accountType"];
+async function hasSelectedRole(user: { id: string; role: Role }, requested: LoginWorkspace) {
   const grants = await db.userRoleGrant.findMany({ where: { userId: user.id }, select: { role: true } });
+  if (requested === "ADMIN") return user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  if (requested === "STAFF") {
+    return STAFF_ROLES.some(role => role === user.role)
+      || grants.some(grant => STAFF_ROLES.some(role => role === grant.role));
+  }
   return canAccessWorkspace(user.role, grants.map(grant => grant.role), requested);
 }
 const sellerApplicationMessage = "Your pending seller application is ready. Complete your profile and upload verification proof from account settings for admin review.";
-function redirectFor(role: string) { return role === "CUSTOMER" ? "/account" : role === "VENDOR" ? "/vendor" : role === "DELIVERY_PARTNER" ? "/delivery" : "/admin"; }
+function redirectFor(role: LoginWorkspace) { return role === "CUSTOMER" ? "/account" : role === "VENDOR" ? "/vendor" : role === "DELIVERY_PARTNER" ? "/delivery" : role === "STAFF" || role === "ADMIN" ? "/admin" : "/account"; }
 export async function POST(request: Request) {
   const parsed = credentials.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email and password" }, { status: 400 });

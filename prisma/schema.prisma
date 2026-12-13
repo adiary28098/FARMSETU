@@ -10,6 +10,7 @@ datasource db {
 
 enum Role {
   CUSTOMER
+  STAFF
   VENDOR
   DELIVERY_PARTNER
   ADMIN

@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { verifyCheckoutSignature, verifyWebhookSignature } from "./razorpay";
 import { canTransitionDelivery, decryptDeliveryOtp, encryptDeliveryOtp, hashDeliveryOtp, verifyDeliveryOtp } from "./delivery";
 import { calculateAvailableSettlementPaise } from "./settlements";
-import { canAccessWorkspace } from "./roles";
+import { canAccessWorkspace, isMasterAdmin } from "./roles";
 import { distanceKm } from "./geo";
 import { detectProductImageFormat, PRODUCT_IMAGE_MAX_BYTES } from "./product-images";
 
@@ -105,11 +105,14 @@ describe("vendor settlement limits", () => {
 describe("workspace role access", () => {
   it("allows Super Admins to enter the admin workspace", () => {
     expect(canAccessWorkspace("SUPER_ADMIN", [], "ADMIN")).toBe(true);
+    expect(isMasterAdmin("ADMIN")).toBe(true);
+    expect(isMasterAdmin("SUPER_ADMIN")).toBe(true);
   });
 
   it("allows staff with an admin grant without granting unrelated workspaces", () => {
     expect(canAccessWorkspace("CUSTOMER", ["FINANCE_ADMIN"], "ADMIN")).toBe(true);
     expect(canAccessWorkspace("CUSTOMER", ["FINANCE_ADMIN"], "SUPER_ADMIN")).toBe(false);
+    expect(isMasterAdmin("FINANCE_ADMIN")).toBe(false);
     expect(canAccessWorkspace("CUSTOMER", [], "VENDOR")).toBe(false);
   });
 });
