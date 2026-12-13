@@ -97,6 +97,11 @@ test("admin APIs reject anonymous access", async ({ request }) => {
   expect((await request.get("/api/products/not-a-product/reviews")).status()).toBe(200);
 });
 
+test("admin workspace redirects anonymous users to sign in", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("login, signup, and product pages fit a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const route of ["/login", "/signup?type=VENDOR", "/products", "/admin"]) {
