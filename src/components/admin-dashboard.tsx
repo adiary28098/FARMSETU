@@ -36,6 +36,9 @@ export function AdminDashboard() {
   const [sellerApplicationsError, setSellerApplicationsError] = useState("");
   const [approvedSellers, setApprovedSellers] = useState<{ id: string; storeName: string }[] | null>(null);
   const [settings, setSettings] = useState<Setting | null>(null);
+  const [metricsError, setMetricsError] = useState("");
+  const [productAccessError, setProductAccessError] = useState("");
+  const [settingsError, setSettingsError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -55,8 +58,11 @@ export function AdminDashboard() {
     }
     const [metricsResponse, sellersResponse, productsResponse, settingsResponse] = responses;
     const metricsData = await metricsResponse.json().catch(() => null);
-    if (metricsResponse.ok && metricsData) setMetrics(metricsData);
-    else setError(metricsData?.error ?? "Could not load admin metrics.");
+    if (metricsResponse.ok && metricsData) {
+      setMetrics(metricsData);
+      setMetricsError("");
+    }
+    else setMetricsError(metricsData?.error ?? "Could not load admin metrics.");
     const sellersData = await sellersResponse.json().catch(() => null);
     if (sellersResponse.ok && sellersData) {
       setSellers(sellersData.sellers ?? []);
@@ -69,20 +75,23 @@ export function AdminDashboard() {
     if (productsResponse.ok && productsData) {
       setProducts(productsData.products ?? []);
       setApprovedSellers(productsData.sellers ?? []);
+      setProductAccessError("");
     } else {
-      setApprovedSellers([]);
-      setError(productsData.error ?? "Could not load approved sellers.");
+      setProductAccessError(productsData?.error ?? "Could not load product moderation.");
     }
     const settingsData = await settingsResponse.json().catch(() => null);
-    if (settingsResponse.ok && settingsData) setSettings(settingsData.settings);
-    else setError(settingsData?.error ?? "Could not load platform settings.");
+    if (settingsResponse.ok && settingsData) {
+      setSettings(settingsData.settings);
+      setSettingsError("");
+    }
+    else setSettingsError(settingsData?.error ?? "Could not load platform settings.");
   }
 useEffect(()=>{void load();},[]);async function moderate(path:string,status:string){const r=await fetch(path,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status,reason:status.toLowerCase().replaceAll("_"," ")+" after admin review"})});const d=await r.json();if(!r.ok)setError(d.error??"Review failed");else{setNotice("Review saved and audit logged.");await load();}}
-async function saveSettings(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!settings)return;const f=new FormData(e.currentTarget);const payload={commissionBps:Number(f.get("commissionBps")),deliveryFeePaise:Math.round(Number(f.get("deliveryFeeRupees"))*100),freeDeliveryThresholdPaise:Math.round(Number(f.get("freeRupeeThreshold"))*100),minimumOrderPaise:Math.round(Number(f.get("minimumRupees"))*100),taxBps:Number(f.get("taxBps")),maintenanceMode:f.get("maintenanceMode")==="on"};const r=await fetch("/api/admin/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)setError(d.error??"Settings could not be saved");else{setSettings(d.settings);setNotice("Platform settings saved. New checkouts will use these values.");}}
-return <main className="wrap status" style={{textAlign:"left"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><div className="eyebrow">Operations</div><h1>Admin control center</h1></div><SignOutButton/></div>{error&&<p role="alert">{error}{error.includes("access")&&<> · <a href="/login">Sign in with an admin account</a></>}</p>}{notice&&<p role="status">{notice}</p>}{metrics&&<section className="benefit">{[["Orders",metrics.orders],["Customers",metrics.customers],["Sellers",metrics.sellers],["Approved products",metrics.products],["Captured revenue",inr(metrics.revenuePaise)],["Platform commission",inr(metrics.platformCommissionPaise)],["Refunds",inr(metrics.refundsPaise)],["Pending orders",metrics.pendingOrders]].map(([label,value])=><div key={String(label)}><b>{label}</b><p>{value}</p></div>)}</section>}
+async function saveSettings(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!settings)return;const f=new FormData(e.currentTarget);const payload={commissionBps:Number(f.get("commissionBps")),deliveryFeePaise:Math.round(Number(f.get("deliveryFeeRupees"))*100),freeDeliveryThresholdPaise:Math.round(Number(f.get("freeRupeeThreshold"))*100),minimumOrderPaise:Math.round(Number(f.get("minimumRupees"))*100),taxBps:Number(f.get("taxBps")),maintenanceMode:f.get("maintenanceMode")==="on"};const r=await fetch("/api/admin/settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)setSettingsError(d.error??"Settings could not be saved");else{setSettingsError("");setSettings(d.settings);setNotice("Platform settings saved. New checkouts will use these values.");}}
+return <main className="wrap status" style={{textAlign:"left"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><div className="eyebrow">Operations</div><h1>Admin control center</h1></div><SignOutButton/></div>{metricsError&&<p role="alert">Admin metrics: {metricsError}</p>}{productAccessError&&<p role="alert">Product publishing and moderation: {productAccessError}</p>}{settingsError&&<p role="alert">Platform settings: {settingsError}</p>}{error&&<p role="alert">{error}{error.includes("access")&&<> · <a href="/login">Sign in with an admin account</a></>}</p>}{notice&&<p role="status">{notice}</p>}{metrics&&<section className="benefit">{[["Orders",metrics.orders],["Customers",metrics.customers],["Sellers",metrics.sellers],["Approved products",metrics.products],["Captured revenue",inr(metrics.revenuePaise)],["Platform commission",inr(metrics.platformCommissionPaise)],["Refunds",inr(metrics.refundsPaise)],["Pending orders",metrics.pendingOrders]].map(([label,value])=><div key={String(label)}><b>{label}</b><p>{value}</p></div>)}</section>}
 <section className="section"><h2>Seller applications</h2><p>Identity proof is available only through short-lived private links and is deleted when a review decision is saved.</p>{sellers.length?sellers.map(s=><article className="product" key={s.id} style={{marginBottom:10}}><b>{s.storeName}</b><p>{s.user.name} · {s.user.email}{s.user.phone?` · ${s.user.phone}`:""}</p><p>{s.description||"No farm description added yet."}</p><p>Store URL: <code>{s.slug}</code>{s.website&&<> · <a href={s.website} target="_blank" rel="noreferrer">Website</a></>}{s.locationName&&<> · {s.locationName}{s.locationState?`, ${s.locationState}`:""}</>}</p>{s.hasVerificationDocument?<p><a href={`/api/admin/vendors/${s.id}/verification-document`} target="_blank" rel="noreferrer">View private identity proof</a>{s.verificationSubmittedAt&&<> · Submitted {new Date(s.verificationSubmittedAt).toLocaleString("en-IN")}</>}</p>:<p role="status">Application received. The seller must upload verification proof from account settings before approval.</p>}<button className="outline" disabled={!s.hasVerificationDocument} onClick={()=>void moderate(`/api/admin/vendors/${s.id}`,"APPROVED")}>Approve</button> <button className="outline" onClick={()=>void moderate(`/api/admin/vendors/${s.id}`,"REJECTED")}>Reject</button></article>):sellerApplicationsError?<p role="alert">{sellerApplicationsError}</p>:sellerApplicationsLoaded?<div className="empty">No pending seller applications.</div>:<p role="status">Loading seller applications…</p>}</section>
 <section className="section"><h2>Add a product</h2><p>Choose an approved seller. Published admin listings are available immediately and recorded in the audit log.</p><VendorProductForm admin approvedSellers={approvedSellers}/></section>
-<section className="section"><h2>Product moderation</h2>{products.length?products.map(p=><article className="product" key={p.id} style={{marginBottom:10}}>{p.imageUrl&&<Image src={p.imageUrl} alt={p.name} width={120} height={80} unoptimized style={{width:120,height:80,objectFit:"cover",borderRadius:8}}/>}<b>{p.name}</b><p>{p.seller.storeName} · {p.category.name}</p><button className="outline" onClick={()=>void moderate(`/api/admin/products/${p.id}`,"APPROVED")}>Approve</button> <button className="outline" onClick={()=>void moderate(`/api/admin/products/${p.id}`,"REJECTED")}>Reject</button></article>):<div className="empty">No products waiting for review.</div>}</section>
+<section className="section"><h2>Product moderation</h2>{productAccessError?<p role="status">Product submissions could not be loaded. See the product access message above.</p>:products.length?products.map(p=><article className="product" key={p.id} style={{marginBottom:10}}>{p.imageUrl&&<Image src={p.imageUrl} alt={p.name} width={120} height={80} unoptimized style={{width:120,height:80,objectFit:"cover",borderRadius:8}}/>}<b>{p.name}</b><p>{p.seller.storeName} · {p.category.name}</p><button className="outline" onClick={()=>void moderate(`/api/admin/products/${p.id}`,"APPROVED")}>Approve</button> <button className="outline" onClick={()=>void moderate(`/api/admin/products/${p.id}`,"REJECTED")}>Reject</button></article>):<div className="empty">No products waiting for review.</div>}</section>
 <AdminDeliveryQueue/><AdminFinanceQueue/><AdminCoupons/><AdminPrivacyQueue/><AdminUserAccess/>{settings&&<section className="section"><h2>Admin platform settings</h2><p>Changes apply to future checkouts; already-created orders keep their saved totals.</p><form onSubmit={saveSettings} style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,maxWidth:720}}><label>Default commission (basis points; 1000 = 10%)<input className="forminput" type="number" name="commissionBps" min="0" max="10000" step="1" defaultValue={settings.commissionBps}/></label><label>Delivery charge (₹)<input className="forminput" name="deliveryFeeRupees" type="number" min="0" step="0.01" defaultValue={settings.deliveryFeePaise/100}/></label><label>Free delivery threshold (₹)<input className="forminput" name="freeRupeeThreshold" type="number" min="0" step="0.01" defaultValue={settings.freeDeliveryThresholdPaise/100}/></label><label>Minimum order (₹)<input className="forminput" name="minimumRupees" type="number" min="0" step="0.01" defaultValue={settings.minimumOrderPaise/100}/></label><label>Tax rate (basis points)<input className="forminput" name="taxBps" type="number" min="0" max="10000" step="1" defaultValue={settings.taxBps}/></label><label><input type="checkbox" name="maintenanceMode" defaultChecked={settings.maintenanceMode}/> Maintenance mode</label><button className="primary">Save settings</button></form></section>}</main>}
 
 
