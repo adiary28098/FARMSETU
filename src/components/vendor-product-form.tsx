@@ -16,6 +16,7 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const sellersLoading = admin && approvedSellers === null;
 
   useEffect(() => {
     let active = true;
@@ -92,7 +93,8 @@ export function VendorProductForm({ admin = false, approvedSellers = null }: { a
       <option value="">Choose a seller</option>
       {(approvedSellers ?? []).map(seller => <option value={seller.id} key={seller.id}>{seller.storeName}</option>)}
     </select></label>}
-    {admin && approvedSellers !== null && approvedSellers.length === 0 && <p role="status">No approved sellers are available for product listings.</p>}
+    {sellersLoading && <p role="status">Loading verified sellers…</p>}
+    {admin && approvedSellers !== null && approvedSellers.length === 0 && <p role="status">No verified sellers are available for product listings. Approve a seller application first.</p>}
     {!categoriesLoading && categories.length === 0 && <p role="status">No active product categories are available.</p>}
     <label>Product name<input className="forminput" name="name" required minLength={2} maxLength={120} /></label>
     <label>Product URL slug<input className="forminput" name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>

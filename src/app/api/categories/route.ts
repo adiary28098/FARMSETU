@@ -1,3 +1,3 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-export async function GET(){const categories=await db.category.findMany({where:{active:true},select:{id:true,name:true,slug:true},orderBy:{name:"asc"}});return NextResponse.json({categories});}
+export async function GET(){try{const categories=await db.category.findMany({where:{active:true},select:{id:true,name:true,slug:true},orderBy:{name:"asc"}});return NextResponse.json({categories},{headers:{"Cache-Control":"public,s-maxage=300,stale-while-revalidate=600"}});}catch(error){console.error("Could not load product categories",{name:error instanceof Error?error.name:"UnknownError"});return NextResponse.json({error:"Product categories are temporarily unavailable. Please retry."},{status:503,headers:{"Cache-Control":"no-store"}});}}
