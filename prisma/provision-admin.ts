@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
+const primaryAdminEmail = "adiary28098@gmail.com";
 
 async function main() {
   // 1. Read environment variables
@@ -45,19 +46,14 @@ async function main() {
   }
 
   const email = data.user.email.toLowerCase();
+  if (email !== primaryAdminEmail) {
+    throw new Error(`Only ${primaryAdminEmail} can be provisioned as the platform administrator.`);
+  }
 
   // 4. Find the existing application user by email
   const existing = await prisma.user.findUnique({
     where: { email },
   });
-
-  const existingAdmins = await prisma.user.findMany({
-    where: { active: true, role: { in: ["ADMIN", "SUPER_ADMIN"] } },
-    select: { id: true },
-  });
-  if (existingAdmins.some(admin => admin.id !== existing?.id)) {
-    throw new Error("An active admin account already exists; refusing to provision a second admin.");
-  }
 
   // 5. Ensure this Auth UID is not linked to another user
   const authOwner = await prisma.user.findUnique({
@@ -91,6 +87,11 @@ async function main() {
           active: true,
         },
       });
+
+  await prisma.user.updateMany({
+    where: { id: { not: user.id }, role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+    data: { role: "STAFF" },
+  });
 
   // 7. Record the provisioning event
   await prisma.auditLog.create({

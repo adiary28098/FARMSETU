@@ -1,5 +1,11 @@
 import type { Role } from "@prisma/client";
 
+export const PRIMARY_ADMIN_EMAIL = "adiary28098@gmail.com";
+
+export function isPrimaryAdmin(user: { email: string }): boolean {
+  return user.email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL;
+}
+
 export const STAFF_ROLES = [
   "OPERATIONS_ADMIN",
   "FINANCE_ADMIN",

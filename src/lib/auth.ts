@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 import type { Role, User } from "@prisma/client";
 import { isLocalDemoMode, isLoopbackHost, LOCAL_DEMO_COOKIE, verifyLocalDemoSession } from "@/lib/local-demo-auth";
-import { isAdminWorkspaceRole, isMasterAdmin } from "@/lib/roles";
+import { isAdminWorkspaceRole, isPrimaryAdmin } from "@/lib/roles";
 
 export async function supabaseServerClient() {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -34,7 +34,10 @@ export async function currentUser(): Promise<User | null> {
 export async function requireRole(roles: Role[]) {
   const user = await currentUser();
   if (!user || !user.active) throw new Error("FORBIDDEN");
-  if (isMasterAdmin(user.role) && roles.some(isAdminWorkspaceRole)) return user;
+  if (roles.some(isAdminWorkspaceRole)) {
+    if (isPrimaryAdmin(user)) return user;
+    throw new Error("FORBIDDEN");
+  }
   if (!roles.includes(user.role)) {
     const grantableRoles = roles.filter(role => role !== "ADMIN" && role !== "SUPER_ADMIN");
     const grant = grantableRoles.length
@@ -47,6 +50,6 @@ export async function requireRole(roles: Role[]) {
 
 export async function requireMasterAdmin() {
   const user = await currentUser();
-  if (!user || !user.active || !isMasterAdmin(user.role)) throw new Error("FORBIDDEN");
+  if (!user || !user.active || !isPrimaryAdmin(user)) throw new Error("FORBIDDEN");
   return user;
 }
